@@ -1,5 +1,11 @@
 # Changelog
 
+## Unveröffentlicht
+
+### Geändert
+
+- **Karte klarer beschriftet:** Unter „PV und Speicher sparen“ heißen die Zeilen der anderen Tarife „zusammen mit …“ (ohne Speicher „PV mit …“): Sie zeigen, was PV und Speicher mit diesem Tarif sparen würden.
+
 ## 0.6.0 – 2026-11-19
 
 ### Neu

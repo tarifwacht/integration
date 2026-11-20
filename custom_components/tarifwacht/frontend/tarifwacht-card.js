@@ -46,6 +46,7 @@ const TEXT = {
     differenceNote: "Unterschied zu deinem Tarif: + teurer, − günstiger",
     solar: (battery) => (battery ? "PV und Speicher sparen" : "PV spart"),
     withTariff: (name) => `mit ${name}`,
+    togetherWith: (name, battery) => (battery ? `zusammen mit ${name}` : `PV mit ${name}`),
     withYours: (name) => `mit deinem Tarif ${name}`,
     together: "zusammen",
     pv: "PV",
@@ -83,6 +84,7 @@ const TEXT = {
     differenceNote: "Difference to your tariff: + more expensive, − cheaper",
     solar: (battery) => (battery ? "PV and battery save" : "PV saves"),
     withTariff: (name) => `with ${name}`,
+    togetherWith: (name, battery) => (battery ? `together with ${name}` : `PV with ${name}`),
     withYours: (name) => `with your tariff ${name}`,
     together: "together",
     pv: "PV",
@@ -708,7 +710,7 @@ class TarifwachtCard extends HTMLElement {
       }
       rows += this._payback(t, t.pv, base.entities.saving_pv, columns);
       if (info.battery) rows += this._payback(t, t.battery, base.entities.saving_battery, columns);
-      for (const tariff of tariffs.slice(1)) rows += sumRow("other", t.withTariff(tariff.title), tariff);
+      for (const tariff of tariffs.slice(1)) rows += sumRow("other", t.togetherWith(tariff.title, info.battery), tariff);
     }
     return `${before}<table>${head}${rows}</table>`;
   }
