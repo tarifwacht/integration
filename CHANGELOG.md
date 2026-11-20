@@ -4,6 +4,7 @@
 
 ### Geändert
 
+- **Tooltips in der Karte:** Fährst du mit der Maus über einen Spaltenkopf oder eine Zeile der Tabelle, erklärt ein kurzer Satz, was sie zeigt, etwa „Jahr: seit 1. Januar“ oder was die Farbe beim Unterschied bedeutet (auf Handy und Tablet nicht, dort reichen die Titel).
 - **Karte klarer beschriftet:** Unter „PV und Speicher sparen“ heißen die Zeilen der anderen Tarife „zusammen mit …“ (ohne Speicher „PV mit …“): Sie zeigen, was PV und Speicher mit diesem Tarif sparen würden.
 
 ## 0.6.0 – 2026-11-19

@@ -61,6 +61,18 @@ const TEXT = {
     countedSince: (day) => `Ersparnis gezählt ab ${day} (Langzeitstatistik); davor fehlt sie in der Rechnung.`,
     noStatistics: "Noch keine Langzeitstatistik.",
     parts: { tariffs: "Tarife", solar: "PV und Speicher", chart: "Diagramm je Monat" },
+    // Tooltips (title) of the table, one sentence each.
+    hints: {
+      period_day: "Seit Mitternacht.",
+      period_month: "Seit Monatsbeginn.",
+      period_year: "Seit 1. Januar.",
+      tariff: "Was dein Strombezug mit diesem Tarif gekostet hat, mit Grundpreis.",
+      difference: "Dieser Tarif minus deinem. Grün: dein Tarif ist günstiger. Rot: dieser wäre günstiger gewesen.",
+      pv: "Was die PV gespart hat gegenüber dem Bezug des ganzen Verbrauchs, mit Einspeisevergütung.",
+      battery: "Was der Speicher zusätzlich zur PV gespart hat.",
+      together: "PV und Speicher zusammen.",
+      together_with: "Was PV und Speicher gespart hätten, wenn du diesen Tarif hättest.",
+    },
     editor: {
       entity: "Eintrag (Sensor „Günstigster Tarif“)",
       title: "Überschrift (leer: Tarifvergleich, ein Leerzeichen: keine)",
@@ -99,6 +111,18 @@ const TEXT = {
     countedSince: (day) => `Saving counted from ${day} (long-term statistics); before that it is missing.`,
     noStatistics: "No long-term statistics yet.",
     parts: { tariffs: "Tariffs", solar: "PV and battery", chart: "Chart per month" },
+    // Tooltips (title) of the table, one sentence each.
+    hints: {
+      period_day: "Since midnight.",
+      period_month: "Since the month began.",
+      period_year: "Since 1 January.",
+      tariff: "What your electricity purchase cost with this tariff, base price included.",
+      difference: "This tariff minus yours. Green: yours is cheaper. Red: this one would have been cheaper.",
+      pv: "What the PV saved against buying the whole consumption, feed-in remuneration included.",
+      battery: "What the battery saved on top of the PV.",
+      together: "PV and battery together.",
+      together_with: "What PV and battery would have saved with this tariff.",
+    },
     editor: {
       entity: "Entry (sensor “Cheapest tariff”)",
       title: "Heading (empty: tariff comparison, a single space: none)",
@@ -416,6 +440,13 @@ class TarifwachtCard extends HTMLElement {
     return entity ? entryInfo(this._hass, entity) : null;
   }
 
+  /** ' title="…"' for a key of TEXT.*.hints, "" without one. Only on
+   * hover, so the labels alone must already be clear. */
+  _title(key) {
+    const hint = this._t().hints?.[key];
+    return hint ? ` title="${escapeHtml(hint)}"` : "";
+  }
+
   _t() {
     const lang = (this._hass?.locale?.language || this._hass?.language || "en").slice(0, 2);
     return TEXT[lang] || TEXT.en;
@@ -654,7 +685,7 @@ class TarifwachtCard extends HTMLElement {
     if (!showTariffs && !showSolar) return "";
     const average = showTariffs;
     const columns = 1 + periods.length + (average ? 1 : 0);
-    const head = `<tr><th></th>${periods.map((p) => `<th>${escapeHtml(t.periods[p])}</th>`).join("")}`
+    const head = `<tr><th></th>${periods.map((p) => `<th${this._title(`period_${p}`)}>${escapeHtml(t.periods[p])}</th>`).join("")}`
       + `${average ? `<th class="avg" title="${escapeHtml(t.averageHint)}">${escapeHtml(t.average)}</th>` : ""}</tr>`;
     let rows = "";
     let differences = false;
@@ -665,14 +696,14 @@ class TarifwachtCard extends HTMLElement {
         const avgText = avg && !["unknown", "unavailable"].includes(avg.state) ? `${this._num(avg.state, 1)} ct` : "–";
         const hasDiff = !tariff.current && Boolean(e.difference);
         differences ||= hasDiff;
-        const name = `<td><div class="name"><span class="dot" style="--c:${tariff.color}"></span><span>${escapeHtml(tariff.title)}`
+        const name = `<td${this._title("tariff")}><div class="name"><span class="dot" style="--c:${tariff.color}"></span><span>${escapeHtml(tariff.title)}`
           + `${tariff.current ? `<span class="sub">${escapeHtml(t.yours)}</span>` : ""}`
           + `<span class="sub avg-inline">${escapeHtml(t.average)} ${escapeHtml(avgText)}</span></span></div></td>`;
         rows += `<tr class="${tariff.current ? "current" : ""}${hasDiff ? " parent" : ""}">${name}`
           + periods.map((p) => this._cell(e.cost, p)).join("")
           + `<td class="avg${e.average_price ? ` link" data-entity="${escapeHtml(e.average_price)}` : ""}">${escapeHtml(avgText)}</td></tr>`;
         if (hasDiff) {
-          rows += `<tr class="diff"><td>${escapeHtml(t.difference)}</td>`
+          rows += `<tr class="diff"><td${this._title("difference")}>${escapeHtml(t.difference)}</td>`
             + periods.map((p) => this._cell(e.difference, p, true)).join("") + `<td class="avg"></td></tr>`;
         }
       }
@@ -691,7 +722,7 @@ class TarifwachtCard extends HTMLElement {
         if (values.some((v) => v === undefined)) return undefined;
         return values.some((v) => v === null) ? null : values.reduce((a, b) => a + b, 0);
       };
-      const sumRow = (cls, label, tariff) => `<tr class="${cls}"><td>${escapeHtml(label)}</td>`
+      const sumRow = (cls, label, tariff) => `<tr class="${cls}"><td${this._title(cls === "total" ? "together" : "together_with")}>${escapeHtml(label)}</td>`
         + periods.map((p) => `<td class="link" data-entity="${escapeHtml(tariff.entities.saving_pv || "")}">${escapeHtml(this._eur(sum(tariff, p)))}</td>`).join("")
         + `${pad}</tr>`;
       // Alone under its own heading ("PV and battery save"), the tariff
@@ -704,9 +735,9 @@ class TarifwachtCard extends HTMLElement {
           + `${escapeHtml(t.solar(info.battery))} <span class="with">(${escapeHtml(with_)})</span></th></tr>`;
       }
       if (info.battery) rows += sumRow("total", t.together, base);
-      rows += `<tr><td>${escapeHtml(t.pv)}</td>${periods.map((p) => this._cell(base.entities.saving_pv, p)).join("")}${pad}</tr>`;
+      rows += `<tr><td${this._title("pv")}>${escapeHtml(t.pv)}</td>${periods.map((p) => this._cell(base.entities.saving_pv, p)).join("")}${pad}</tr>`;
       if (info.battery) {
-        rows += `<tr><td>${escapeHtml(t.battery)}</td>${periods.map((p) => this._cell(base.entities.saving_battery, p)).join("")}${pad}</tr>`;
+        rows += `<tr><td${this._title("battery")}>${escapeHtml(t.battery)}</td>${periods.map((p) => this._cell(base.entities.saving_battery, p)).join("")}${pad}</tr>`;
       }
       rows += this._payback(t, t.pv, base.entities.saving_pv, columns);
       if (info.battery) rows += this._payback(t, t.battery, base.entities.saving_battery, columns);
