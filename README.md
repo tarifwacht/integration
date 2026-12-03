@@ -45,7 +45,7 @@ Die Oberfläche gibt es auf Deutsch und Englisch; sie folgt der Sprache deines H
 - **Vergleich für einen beliebigen Zeitraum** per Aktion, je Monat aufgeschlüsselt – auch **vor der Einrichtung**, so weit die Langzeitstatistik deines Zählers zurückreicht: Was hätte dich das letzte Jahr mit jedem Tarif gekostet? Auf Wunsch auch [in die Langzeitstatistik nachgetragen](#statistik-nachtragen).
 - **Rechnet jeden Tarif ab der Einrichtung:** Verbrauch und Preise werden je Viertelstunde gespeichert. Ein später hinzugefügter oder korrigierter Tarif gilt deshalb für den ganzen Zeitraum; kennt der Preissensor eines neuen Tarifs die Zeit davor nicht, holt Tarifwacht die Preise aus der Langzeitstatistik des Sensors, aus dem Recorder bzw. – nur mit deinem Haken im Tarif – von SMARD.de.
 - **Verliert nichts:** Fällt der Zähler aus oder startet Home Assistant neu, wird der Verbrauch der Lücke nachgebucht. Fehlt ein Preis, rechnet Tarifwacht nie mit 0 €. Zähler-Resets und unplausible Sprünge werden erkannt und nicht gebucht.
-- **Schont SD-Karten:** schreibt nur einmal pro Viertelstunde (abgeschlossene Tage einmal am Tag ins Jahresarchiv) und aktualisiert die Sensoren höchstens einmal pro Minute.
+- **Schont SD-Karten:** schreibt nur einmal pro Viertelstunde (abgeschlossene Tage einmal am Tag ins Jahresarchiv) und aktualisiert die Sensoren höchstens alle 5 Minuten, die Rangfolge von „Günstigster Tarif“ allein höchstens alle 15 Minuten.
 - Rein lokal: liest nur vorhandene Entitäten, keine Cloud. Öffentliche Börsenpreise von SMARD.de lädt Tarifwacht nur, wenn du es ausdrücklich auslöst: mit den Aktionen (Rückblick, Statistik nachtragen) oder mit dem Haken beim Hinzufügen bzw. Ändern eines Börsenpreis-Tarifs.
 
 ## Hinweise zum Vergleich

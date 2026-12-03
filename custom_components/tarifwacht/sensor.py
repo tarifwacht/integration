@@ -35,7 +35,7 @@ from homeassistant.util import dt as dt_util
 
 from . import TarifwachtConfigEntry
 from .const import DOMAIN, VERSION
-from .entity import MeterEntity
+from .entity import GatedWrites, MeterEntity
 from .lookback import hour_start
 from .payback import BATTERY, PV, payback_attributes
 from .runtime import MeterRuntime, TariffInfo, has_battery
@@ -293,8 +293,9 @@ class CheapestSensor(MeterEntity, SensorEntity):
     `Comparison`), so a failed price sensor does not make its tariff cheapest.
     """
 
-    # The costs in the ranking change all the time; recording every change
-    # would add a row of attributes per update.
+    # The costs in the ranking change all the time. Not stored in the rows;
+    # each change would still write a row, so the ranking alone is written
+    # at most every quarter of an hour (write_gate.py).
     _unrecorded_attributes = frozenset({"ranking"})
 
     def __init__(self, entry: TarifwachtConfigEntry) -> None:
@@ -330,7 +331,7 @@ class CheapestSensor(MeterEntity, SensorEntity):
         }
 
 
-class TariffSensor(SensorEntity):
+class TariffSensor(GatedWrites, SensorEntity):
     """A value of one tariff, on the tariff's own device."""
 
     _attr_has_entity_name = True
@@ -362,7 +363,7 @@ class TariffSensor(SensorEntity):
 
     @callback
     def _on_runtime_update(self) -> None:
-        self.async_write_ha_state()
+        self._async_gated_write()
 
     @property
     def native_value(self) -> float | None:
@@ -382,7 +383,7 @@ class PriceNowSensor(TariffSensor):
 
     Fixed price with its Modul 3 windows, exchange price plus surcharges and
     VAT (Modul 3 too), or the total-price sensor: the same price the engine
-    books. The runtime notifies about once a minute and on every quarter
+    books. The runtime notifies at most every five minutes and on every quarter
     hour; the state is written only when price or attributes change - for a
     fixed price practically never.
     """

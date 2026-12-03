@@ -305,10 +305,10 @@ async def test_remove_entry(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.freeze_time(START)
-async def test_entities_update_at_most_once_a_minute(
+async def test_entities_update_at_most_every_five_minutes(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Fewer recorder writes: readings within a minute are shown together."""
+    """Fewer recorder writes: readings within five minutes are shown together."""
     entry = await setup(hass)
     freezer.move_to(datetime(2026, 10, 25, 16, 5, tzinfo=UTC))
     hass.states.async_set(METER, "1000100", METER_ATTRIBUTES)
@@ -318,10 +318,14 @@ async def test_entities_update_at_most_once_a_minute(
     hass.states.async_set(METER, "1000200", METER_ATTRIBUTES)
     await hass.async_block_till_done()
     assert value(hass, entry, "energy") == pytest.approx(0.1)
-    freezer.tick(timedelta(seconds=50))
+    freezer.tick(timedelta(minutes=2))
+    hass.states.async_set(METER, "1000300", METER_ATTRIBUTES)
+    await hass.async_block_till_done()
+    assert value(hass, entry, "energy") == pytest.approx(0.1)
+    freezer.tick(timedelta(seconds=170))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert value(hass, entry, "energy") == pytest.approx(0.2)
+    assert value(hass, entry, "energy") == pytest.approx(0.3)
 
 
 @pytest.mark.freeze_time(START)

@@ -112,8 +112,9 @@ ARCHIVE_VERSION = 1
 # yearly archive is written once a day, when a UTC day closes.
 SAVE_DELAY = 10
 # Entities (and so the recorder) are updated at most this often, and at each
-# quarter-hour tick, not on every meter reading.
-NOTIFY_INTERVAL = timedelta(seconds=60)
+# quarter-hour tick, not on every meter reading. Each update of a changed value
+# is a recorder row: every minute gave up to 1,440 rows a day per sensor.
+NOTIFY_INTERVAL = timedelta(minutes=5)
 
 # Recorder history is read from this long before the setup of the entry, so
 # the reading in effect at the setup is found as the baseline.

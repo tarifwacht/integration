@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Viel weniger Schreibzugriffe auf die Datenbank:** Jede Aktualisierung eines geänderten Werts ist eine Zeile im Recorder. Kosten, Strombezug und Durchschnittspreis aktualisieren sich deshalb jetzt höchstens alle 5 Minuten statt jede Minute (und weiter an jeder Viertelstundengrenze); bei einem Zähler im Sekundentakt sind das höchstens 288 statt 1.440 Zeilen am Tag je Sensor. „Günstigster Tarif“ schrieb bei jedem Cent eines Tarifs eine Zeile, obwohl die Rangfolge nicht aufgezeichnet wird: Ändert sich nur die Rangfolge, schreibt er jetzt höchstens alle 15 Minuten, ein neuer günstigster Tarif erscheint sofort. Das schont vor allem SD-Karten.
+
 ### Geändert
 
 - **Tooltips in der Karte:** Fährst du mit der Maus über einen Spaltenkopf oder eine Zeile der Tabelle, erklärt ein kurzer Satz, was sie zeigt, etwa „Jahr: seit 1. Januar“ oder was die Farbe beim Unterschied bedeutet (auf Handy und Tablet nicht, dort reichen die Titel).

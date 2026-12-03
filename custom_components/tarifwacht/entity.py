@@ -4,17 +4,43 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, VERSION
+from .write_gate import WriteGate, shown
 
 if TYPE_CHECKING:
     from . import TarifwachtConfigEntry
     from .runtime import MeterRuntime
 
 
-class MeterEntity(Entity):
+class GatedWrites(Entity):
+    """Writes on a runtime update only when something new is shown; the
+    ranking alone at most every quarter of an hour (each write is a
+    recorder row, write_gate.py)."""
+
+    _write_gate: WriteGate | None = None
+
+    @callback
+    def _async_gated_write(self) -> None:
+        if self._write_gate is None:
+            self._write_gate = WriteGate()
+        state = (
+            self.available,
+            self.state,
+            getattr(self, "last_reset", None),
+            self.icon,
+        )
+        if self._write_gate.due(
+            shown(state, self.extra_state_attributes), dt_util.utcnow().timestamp()
+        ):
+            self.async_write_ha_state()
+
+
+class MeterEntity(GatedWrites):
     """An entity of the meter device."""
 
     _attr_has_entity_name = True
@@ -34,4 +60,4 @@ class MeterEntity(Entity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self.async_on_remove(self.runtime.add_listener(self.async_write_ha_state))
+        self.async_on_remove(self.runtime.add_listener(self._async_gated_write))

@@ -47,7 +47,7 @@ The user interface is available in German and English and follows the language o
 - **Comparison for any period** via an action, broken down by month – also **before the setup**, as far back as your meter's long-term statistics go: what would last year have cost with each tariff? On request also [written into the long-term statistics](#import-statistics).
 - **Prices every tariff from the setup on:** consumption and prices are stored per quarter hour. A tariff added or corrected later therefore applies to the whole period. If the price sensor of a newly added tariff does not know the time before, Tarifwacht reads the prices from the sensor's long-term statistics, from the recorder or – only with your tick in the tariff – from SMARD.de.
 - **Loses nothing:** if the meter drops out or Home Assistant restarts, the consumption of the gap is booked afterwards. If a price is missing, Tarifwacht never uses 0 €. Meter resets and implausible jumps are detected and not booked.
-- **Easy on SD cards:** writes only once per quarter hour (closed days once a day into a yearly archive) and updates the sensors at most once a minute.
+- **Easy on SD cards:** writes only once per quarter hour (closed days once a day into a yearly archive) and updates the sensors at most every 5 minutes, the ranking of "Cheapest tariff" alone at most every 15 minutes.
 - Local only: reads existing entities, no cloud. Only for looking back does Tarifwacht load public exchange prices from SMARD.de.
 
 ## Notes on the comparison
