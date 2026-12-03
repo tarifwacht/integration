@@ -1375,7 +1375,7 @@ class MeterRuntime:
             self.engine.on_prices(source, parsed, now)
 
     def _changed(self) -> None:
-        """Notify entities now, or once the minute since the last time is over."""
+        """Notify entities now, or once NOTIFY_INTERVAL since the last time is over."""
         if self._notify_later is not None:
             return
         now = dt_util.utcnow()
