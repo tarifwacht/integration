@@ -33,6 +33,7 @@ from custom_components.tarifwacht.const import (
     CONF_KEY,
     CONF_KIND,
     CONF_PRICE_ENTITY,
+    CONF_SMARD_FILL,
     CONF_VAT,
     DOMAIN,
     KIND_DYNAMIC_MARKET,
@@ -426,6 +427,82 @@ async def test_added_exchange_price_tariff_without_consent(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert aioclient_mock.call_count == 2
     assert value(hass, entry, f"{key}_consumption_cost") == pytest.approx(SMARD_FILLED)
+
+
+@pytest.mark.freeze_time(START)
+async def test_exchange_price_outage_filled_from_smard(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """With the tick, a quarter hour the exchange price sensor missed after
+    its first price (outage) is filled from SMARD.de: before recalculating
+    the statistics and at the next start, once the price is overdue; only
+    the weeks of the gap are fetched."""
+    aioclient_mock.get(INDEX_URL, json=load_fixture("smard_index_quarterhour.json"))
+    aioclient_mock.get(
+        week_url(WEEK_MS), json=load_fixture("smard_week_2026-10-19.json")
+    )
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    hass.states.async_set(PRICE, "0.04577", price_attributes())
+    hass.states.async_set(METER, "1000000", METER_ATTRIBUTES)
+    # A sensor without forecast: 16:00 UTC gets its price at the setup.
+    hass.states.async_set(NEW_MARKET, "0.05", PRICE_UNIT)
+    market = market_subentry()
+    market["data"] = {
+        **market["data"],
+        CONF_PRICE_ENTITY: NEW_MARKET,
+        CONF_SMARD_FILL: True,
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=METER,
+        title="Haus",
+        data=entry_data(),
+        version=2,
+        subentries_data=[*subentries_data(), market],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # The price integration fails before 16:15: that quarter hour has
+    # consumption but no price.
+    hass.states.async_set(NEW_MARKET, "unavailable", PRICE_UNIT)
+    await two_kwh(hass, freezer)
+    # The engine's totals: the sensors may wait for NOTIFY_INTERVAL, whose
+    # timer a moved clock does not fire.
+    runtime = entry.runtime_data
+    totals = runtime.engine.totals
+    sensor_only = (1 + 1 / 30) * (0.05 + 0.10) * 1.19
+    assert totals["market"].consumption_cost == pytest.approx(sensor_only)
+
+    # Not overdue yet: the sensor may still deliver, nothing is fetched.
+    await runtime.async_fill_exchange_gaps()
+    assert aioclient_mock.call_count == 0
+
+    # The sensor is back; 16:15 is overdue now (LATE_PRICE_GRACE).
+    freezer.move_to(utc(2026, 10, 25, 17, 40))
+    hass.states.async_set(NEW_MARKET, "0.05", PRICE_UNIT)
+    await hass.async_block_till_done()
+    assert runtime.engine.totals["market"].consumption_cost == pytest.approx(
+        sensor_only
+    )
+    # What "Recalculate statistics" calls first; it updates the sensors.
+    await runtime.async_fill_exchange_gaps()
+    await hass.async_block_till_done()
+    assert aioclient_mock.call_count == 2
+    smard = parse_week(load_fixture("smard_week_2026-10-19.json"))
+    filled = sensor_only + 29 / 30 * (smard[utc(2026, 10, 25, 16, 15)] + 0.10) * 1.19
+    assert runtime.engine.totals["market"].consumption_cost == pytest.approx(filled)
+    assert value(hass, entry, "market_consumption_cost") == pytest.approx(filled)
+    # The sensor's own prices stay as they are.
+    assert runtime.engine.price_table(NEW_MARKET).get(utc(2026, 10, 25, 16, 15)) is None
+
+    # Next start: the stored prices count at once, no download.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert aioclient_mock.call_count == 2
+    assert value(hass, entry, "market_consumption_cost") == pytest.approx(filled)
 
 
 @pytest.mark.freeze_time(START)

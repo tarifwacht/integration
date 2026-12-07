@@ -564,6 +564,10 @@ async def _async_recalculate(
     engine = runtime.engine
     if engine.started is None:
         raise StatisticsImportError("no_statistics_yet")
+    # Prices an exchange price sensor owes since the last start (e.g. the
+    # price integration failed while Home Assistant ran): from SMARD.de if
+    # the tariff has the tick for it; a failure leaves them out as before.
+    await runtime.async_fill_exchange_gaps()
     started = engine.started
     setup_hour = hour_start(started)
     targets, solar_targets = _targets(hass, entry)

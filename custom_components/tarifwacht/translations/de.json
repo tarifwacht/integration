@@ -239,7 +239,7 @@
             "margin": "Anbieteraufschlag",
             "base_price": "Grundpreis",
             "current": "Mein aktueller Tarif",
-            "smard_fill": "Zeit seit der Einrichtung mit Börsenpreisen von SMARD.de nachtragen"
+            "smard_fill": "Fehlende Börsenpreise von SMARD.de nachtragen (vor dem ersten Preis und bei Ausfällen)"
           },
           "data_description": {
             "name": "Zum Beispiel der Anbieter. Wird in den Entitätsnamen verwendet.",
@@ -249,7 +249,7 @@
             "margin": "Was der Anbieter je kWh aufschlägt, netto (ohne MwSt.). Bei EPEX Spot: dessen absoluter Aufschlag in Cent (0,15 €/kWh = 15 ct); Netzentgelt und Abgaben dann leer lassen.",
             "base_price": "Optional, brutto. Pro Monat; pro Jahr unter „Weitere Angaben“. Wird tageweise anteilig gebucht.",
             "current": "Die anderen Tarife zeigen ihre Differenz zu diesem.",
-            "smard_fill": "Lädt einmalig öffentliche Börsenpreise von SMARD.de (Bundesnetzagentur) für die Zeit seit der Einrichtung, die der Sensor nicht kennt – so rechnet der Tarif wie die anderen ab der Einrichtung. Über dich wird nichts übertragen. Ohne Haken lässt der Vergleich diese Zeit aus."
+            "smard_fill": "Lädt öffentliche Börsenpreise von SMARD.de (Bundesnetzagentur) für die Viertelstunden seit der Einrichtung, für die der Sensor keinen Preis hat: vor seinem ersten Preis und während Ausfällen (Home Assistant oder die Preis-Integration lief nicht). So rechnet der Tarif lückenlos wie die anderen. Geprüft wird beim Start von Home Assistant und bei „Statistik neu berechnen“, nicht laufend. Über dich wird nichts übertragen. Ohne Haken lässt der Vergleich diese Zeit aus."
           },
           "sections": {
             "details_section": {

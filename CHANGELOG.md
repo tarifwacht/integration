@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Börsenpreis-Tarife: Ausfälle mit SMARD.de füllen:** Mit dem Haken für SMARD.de im Tarif holt Tarifwacht jetzt nicht nur die Zeit vor dem ersten Preis nach, sondern auch Viertelstunden, in denen der Börsenpreis-Sensor später ausfiel (etwa weil die Preis-Integration nicht lief). Geprüft wird beim Start von Home Assistant und bei *Statistik neu berechnen*, nicht laufend; geladen werden nur die Wochen mit Lücken. Ohne Haken bleibt alles wie bisher.
+
 ### Behoben
 
 - **Viel weniger Schreibzugriffe auf die Datenbank:** Jede Aktualisierung eines geänderten Werts ist eine Zeile im Recorder. Kosten, Strombezug und Durchschnittspreis aktualisieren sich deshalb jetzt höchstens alle 5 Minuten statt jede Minute (und weiter an jeder Viertelstundengrenze); bei einem Zähler im Sekundentakt sind das höchstens 288 statt 1.440 Zeilen am Tag je Sensor. „Günstigster Tarif“ schrieb bei jedem Cent eines Tarifs eine Zeile, obwohl die Rangfolge nicht aufgezeichnet wird: Ändert sich nur die Rangfolge, schreibt er jetzt höchstens alle 15 Minuten, ein neuer günstigster Tarif erscheint sofort. Das schont vor allem SD-Karten.

@@ -97,7 +97,7 @@ from .solar import (
 )
 from .tariff_config import price_entity, tariff_from_data, tariff_key
 from .tariffs import PriceSource, Tariff
-from .timeslots import slot_start
+from .timeslots import QUARTER, slot_start
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -457,8 +457,8 @@ class MeterRuntime:
         smard: PriceTable = PriceTable()
         market = self._market_tariffs()
         if market:
-            end = max(until, *(self._smard_until(data) for data in market))
-            smard = await smard_cache(self.hass).async_prices(start, end)
+            ranges = [(start, until), *self._smard_ranges()]
+            smard = await self._async_smard(ranges)
         consumption = spread_hours(hourly, start, until)
         # The look-back starts with the meter's first statistic (data_from):
         # the hours before it are not missing, they are not in the period.
@@ -496,20 +496,52 @@ class MeterRuntime:
     def _smard_until(self, data: Mapping[str, Any]) -> datetime:
         """Exchange prices before this come from SMARD.de where the sensor has none.
 
-        The setup; for a tariff whose sensor Tarifwacht read only later (added
-        later or given another sensor), its first price, but only if the user
-        agreed to fill that time from SMARD.de (`smard_fill`).
+        The setup; if the user agreed to fill the time since the setup from
+        SMARD.de (`smard_fill`), the end of the last quarter hour the sensor
+        owes a price for (`_tariff_gaps`): before its first price (tariff
+        added later or given another sensor) or during an outage.
         """
         started = self.engine.started
         assert started is not None
-        if not data.get(CONF_SMARD_FILL):
-            return started
-        return self.engine.unpriced_until(data[CONF_PRICE_ENTITY]) or started
+        gaps = self._tariff_gaps(data)
+        return max(started, gaps[-1][1]) if gaps else started
 
-    def _smard_gaps(self) -> list[Mapping[str, Any]]:
-        """Exchange price tariffs with time to fill from SMARD.de (agreed to)."""
-        started = self.engine.started
-        return [d for d in self._market_tariffs() if self._smard_until(d) != started]
+    def _tariff_gaps(self, data: Mapping[str, Any]) -> list[tuple[datetime, datetime]]:
+        """Time since the setup to fill from SMARD.de for an exchange price
+        tariff (only with `smard_fill`): quarter hours with consumption whose
+        price is overdue by more than LATE_PRICE_GRACE (as the Einspeisewacht,
+        decision of 2026-10-29). Prices the sensor sends later still win.
+        """
+        if not data.get(CONF_SMARD_FILL):
+            return []
+        before = dt_util.utcnow() - LATE_PRICE_GRACE - QUARTER
+        return self.engine.price_gaps(data[CONF_PRICE_ENTITY], before)
+
+    def _smard_ranges(self) -> list[tuple[datetime, datetime]]:
+        """The gaps of all exchange price tariffs, sorted and joined."""
+        joined: list[tuple[datetime, datetime]] = []
+        gaps = sorted(
+            g for data in self._market_tariffs() for g in self._tariff_gaps(data)
+        )
+        for first, end in gaps:
+            if joined and first <= joined[-1][1]:
+                joined[-1] = (joined[-1][0], max(end, joined[-1][1]))
+            else:
+                joined.append((first, end))
+        return joined
+
+    async def _async_smard(
+        self, ranges: list[tuple[datetime, datetime]], *, fetch: bool = True
+    ) -> PriceTable:
+        """Exchange prices of SMARD.de for `ranges`: stored ones, and with
+        `fetch` the missing weeks of these ranges only (not the time between
+        them). Raises SmardError if fetching fails."""
+        cache = smard_cache(self.hass)
+        table = PriceTable()
+        for first, end in ranges:
+            # The cache's own table each time, now complete for one more range.
+            table = await cache.async_prices(first, end, fetch=fetch)
+        return table
 
     def _build_tariffs(
         self,
@@ -574,19 +606,7 @@ class MeterRuntime:
                     entity,
                     {s: p for s, p in past.items() if slot_start(started) <= s < until},
                 )
-        smard: PriceTable | None = None
-        market = self._smard_gaps()
-        if market and engine.started is not None:
-            end = max(self._smard_until(data) for data in market)
-            try:
-                smard = await smard_cache(self.hass).async_prices(engine.started, end)
-            except SmardError as err:
-                self.past_prices_error = f"SMARD.de: {err}"
-                _LOGGER.warning(
-                    "%s: exchange prices from SMARD.de failed: %s", self.name, err
-                )
-            else:
-                engine.tariffs = self._build_tariffs(smard)
+        smard = await self._async_exchange_gaps()
         if self._stopped or (not added and smard is None):
             return
         now = dt_util.utcnow()
@@ -596,6 +616,35 @@ class MeterRuntime:
         if added:
             self._store.async_delay_save(engine.as_dict, SAVE_DELAY)
             await self._async_archive(now)
+
+    async def _async_exchange_gaps(self) -> PriceTable | None:
+        """Fill the quarter hours exchange price tariffs owe a price for from
+        SMARD.de (only tariffs with `smard_fill`) and rebuild the tariffs.
+        Returns the prices, None if nothing to fill or fetching failed (then
+        noted in `past_prices_error` and the log; never raised)."""
+        if not (ranges := self._smard_ranges()):
+            return None
+        try:
+            smard = await self._async_smard(ranges)
+        except SmardError as err:
+            self.past_prices_error = f"SMARD.de: {err}"
+            _LOGGER.warning(
+                "%s: exchange prices from SMARD.de failed: %s", self.name, err
+            )
+            return None
+        self.engine.tariffs = self._build_tariffs(smard)
+        return smard
+
+    async def async_fill_exchange_gaps(self) -> None:
+        """Before recalculating the statistics (an action of the user): fill
+        what exchange price tariffs with `smard_fill` owe since the last start,
+        e.g. after the price integration failed while Home Assistant ran."""
+        if self._stopped or await self._async_exchange_gaps() is None:
+            return
+        now = dt_util.utcnow()
+        self.engine.recompute(now)
+        self._update_issues(now)
+        self._notify()
 
     async def _async_recorded_prices(self, entity: str, until: datetime) -> bool:
         """Fill a total-price sensor's prices before `until` from the recorder.
@@ -1076,13 +1125,10 @@ class MeterRuntime:
             self.engine.archived_until = None
         if self.engine.backfill_until is not None:
             await self._async_backfill()
-        if self.engine.started is not None and (gaps := self._smard_gaps()):
+        if self.engine.started is not None and (ranges := self._smard_ranges()):
             # Exchange prices stored from SMARD.de before: the totals are
             # right from the start; only missing weeks follow in the background.
-            end = max(self._smard_until(data) for data in gaps)
-            stored = await smard_cache(self.hass).async_prices(
-                self.engine.started, end, fetch=False
-            )
+            stored = await self._async_smard(ranges, fetch=False)
             self.engine.tariffs = self._build_tariffs(stored)
         self.engine.start(now)
         for entity in sorted(self.price_entities):
@@ -1113,7 +1159,7 @@ class MeterRuntime:
         # Issues of an earlier run are dropped unless still valid.
         self._issues = {issue_id: ("", {}) for issue_id in self._stored_issue_ids()}
         self._update_issues(now)
-        if self._smard_gaps() or any(
+        if self._smard_ranges() or any(
             self.engine.unpriced_until(e) is not None
             for e in self._total_price_entities()
         ):

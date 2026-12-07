@@ -29,6 +29,9 @@ from .timeslots import QUARTER, slot_start
 # it is counted without a price (never as free).
 PRICE_WAIT = timedelta(hours=24)
 
+# Gaps without a price at most this far apart are one range (price_gaps).
+GAP_JOIN = timedelta(hours=1)
+
 # Energy in kWh is stored with 0.1 mWh resolution.
 ENERGY_DIGITS = 7
 
@@ -243,6 +246,32 @@ class Engine:
             if slot >= started and energy:
                 return first
         return None
+
+    def price_gaps(
+        self, source: str, before: datetime
+    ) -> list[tuple[datetime, datetime]]:
+        """Time since `started` and before `before` that `source` owes prices
+        for: quarter hours with consumption but without a price, as ranges
+        [first, end). Covers the time before the sensor's first price (see
+        `unpriced_until`) and gaps afterwards, e.g. an outage of Home
+        Assistant or of the price integration. Ranges at most an hour apart
+        are joined (fewer look-ups, the same weeks of SMARD.de).
+        """
+        started = self.started
+        if started is None:
+            return []
+        table = self.price_table(source)
+        ranges: list[tuple[datetime, datetime]] = []
+        for slot, energy in self.consumption.items():
+            if slot >= before:
+                break
+            if slot < started or not energy or table.get(slot) is not None:
+                continue
+            if ranges and slot - ranges[-1][1] <= GAP_JOIN:
+                ranges[-1] = (ranges[-1][0], slot + QUARTER)
+            else:
+                ranges.append((slot, slot + QUARTER))
+        return ranges
 
     def add_past_prices(self, source: str, prices: Mapping[datetime, float]) -> bool:
         """Prices of `source` from before Tarifwacht read it (recorder).

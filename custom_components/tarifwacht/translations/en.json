@@ -239,7 +239,7 @@
             "margin": "Supplier surcharge",
             "base_price": "Base price",
             "current": "My current tariff",
-            "smard_fill": "Fill the time since the setup with exchange prices from SMARD.de"
+            "smard_fill": "Fill in missing exchange prices from SMARD.de (before the first price and during outages)"
           },
           "data_description": {
             "name": "For example the supplier. Used in entity names.",
@@ -249,7 +249,7 @@
             "margin": "What the supplier adds per kWh, net (without VAT). With EPEX Spot: its absolute surcharge in cent (0.15 €/kWh = 15 ct); then leave grid fee and taxes empty.",
             "base_price": "Optional, gross. Per month; per year under “More”. Booked pro rata per day.",
             "current": "The other tariffs show their difference to this one.",
-            "smard_fill": "Fetches public exchange prices from SMARD.de (Bundesnetzagentur) once for the time since the setup that the sensor does not know, so the tariff counts from the setup like the others. Nothing about you is transmitted. Without it, the comparison leaves that time out."
+            "smard_fill": "Fetches public exchange prices from SMARD.de (Bundesnetzagentur) for the quarter hours since the setup the sensor has no price for: before its first price and during outages (Home Assistant or the price integration was not running). So the tariff counts without gaps like the others. Checked when Home Assistant starts and on “Recalculate statistics”, not continuously. Nothing about you is transmitted. Without it, the comparison leaves that time out."
           },
           "sections": {
             "details_section": {

@@ -369,6 +369,60 @@ def test_unpriced_until() -> None:
     assert engine.unpriced_until(TOTAL) is None
 
 
+def test_price_gaps_before_first_price() -> None:
+    engine = engine_with_added_tariff()
+    assert engine.price_gaps(MARKET, NOW) == [(engine.started, ADDED)]
+    assert engine.price_gaps("sensor.never_seen", NOW) == [
+        (engine.started, utc(2026, 10, 25, 14))
+    ]
+    engine.started = None
+    assert engine.price_gaps(MARKET, NOW) == []
+
+
+def engine_with_outages() -> Engine:
+    """Prices from the start on, except 02:00-02:30, 03:15-03:30 and
+    08:00-08:15 UTC on 25.10.; no consumption at 10:00-10:30."""
+    engine = engine_with_added_tariff()
+    missing = {utc(2026, 10, 25, 2), utc(2026, 10, 25, 2, 15)}
+    missing |= {utc(2026, 10, 25, 3, 15), utc(2026, 10, 25, 8)}
+    # Neither consumption nor a price: not a gap.
+    no_consumption = {utc(2026, 10, 25, 10), utc(2026, 10, 25, 10, 15)}
+    for slot in no_consumption:
+        engine.consumption.set(slot, 0.0)
+    table = PriceTable()
+    for slot, price in smard_table().items():
+        if engine.started <= slot < utc(2026, 10, 25, 23) and slot not in (
+            missing | no_consumption
+        ):
+            table.set(slot, price)
+    engine.price_table(MARKET).days = table.days
+    return engine
+
+
+def test_price_gaps_after_first_price() -> None:
+    """Outages after the first price (Home Assistant or the price integration
+    down) are gaps too; gaps at most an hour apart are one range, quarter
+    hours without consumption are none."""
+    engine = engine_with_outages()
+    assert engine.unpriced_until(MARKET) is None
+    assert engine.price_gaps(MARKET, NOW) == [
+        (utc(2026, 10, 25, 2), utc(2026, 10, 25, 3, 30)),
+        (utc(2026, 10, 25, 8), utc(2026, 10, 25, 8, 15)),
+    ]
+    # Only the time before `before` counts (the sensor may still deliver).
+    assert engine.price_gaps(MARKET, utc(2026, 10, 25, 8)) == [
+        (utc(2026, 10, 25, 2), utc(2026, 10, 25, 3, 30))
+    ]
+    assert engine.price_gaps(MARKET, utc(2026, 10, 25, 2, 15)) == [
+        (utc(2026, 10, 25, 2), utc(2026, 10, 25, 2, 15))
+    ]
+    # Filled gaps are gone.
+    engine.price_table(MARKET).merge({utc(2026, 10, 25, 8): 0.1})
+    assert engine.price_gaps(MARKET, NOW) == [
+        (utc(2026, 10, 25, 2), utc(2026, 10, 25, 3, 30))
+    ]
+
+
 def test_added_exchange_price_tariff_completed_from_smard() -> None:
     """The comparison covers the time since the start again, not only since
     the tariff was added."""
