@@ -511,11 +511,16 @@ class MeterRuntime:
         tariff (only with `smard_fill`): quarter hours with consumption whose
         price is overdue by more than LATE_PRICE_GRACE (as the Einspeisewacht,
         decision of 2026-10-29). Prices the sensor sends later still win.
+        The time before the sensor's first price is due at once: the sensor
+        never sends prices for it (tariff added later or given another sensor).
         """
         if not data.get(CONF_SMARD_FILL):
             return []
+        entity = data[CONF_PRICE_ENTITY]
         before = dt_util.utcnow() - LATE_PRICE_GRACE - QUARTER
-        return self.engine.price_gaps(data[CONF_PRICE_ENTITY], before)
+        if (first := self.engine.unpriced_until(entity)) is not None:
+            before = max(before, first)
+        return self.engine.price_gaps(entity, before)
 
     def _smard_ranges(self) -> list[tuple[datetime, datetime]]:
         """The gaps of all exchange price tariffs, sorted and joined."""
