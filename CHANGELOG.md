@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 0.7.0 – 2026-12-16
+
 ### Neu
 
 - **Börsenpreis-Tarife: Ausfälle mit SMARD.de füllen:** Mit dem Haken für SMARD.de im Tarif holt Tarifwacht jetzt nicht nur die Zeit vor dem ersten Preis nach, sondern auch Viertelstunden, in denen der Börsenpreis-Sensor später ausfiel (etwa weil die Preis-Integration nicht lief). Geprüft wird beim Start von Home Assistant und bei *Statistik neu berechnen*, nicht laufend; geladen werden nur die Wochen mit Lücken. Ohne Haken bleibt alles wie bisher.
