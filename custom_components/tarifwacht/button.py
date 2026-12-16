@@ -57,7 +57,11 @@ from .modul3 import WindowError, parse_windows
 from .payback import purchase_status
 from .runtime import MeterRuntime, has_battery, tariff_subentries
 from .smard_cache import DATA_SMARD, SmardError
-from .statistics_import import StatisticsImportError, async_recalculate
+from .statistics_import import (
+    StatisticsImportError,
+    async_recalculate,
+    first_missing_prices,
+)
 from .tariff_config import MODUL3_STANDARD, MODUL3_VAT, price_entity, tariff_key
 from .time_of_use import KEY_DAYS, KEY_PRICE, KEY_QUARTERS, KEY_TIMES, windows_error
 
@@ -107,9 +111,8 @@ class RecalculateStatistics(MeterEntity, ButtonEntity):
                 message = _fill(
                     texts["recalculate_prices_missing"],
                     tariffs=", ".join(err.skipped),
+                    details=first_missing_prices(err.skipped_details, german) or "–",
                 )
-                if details := _missing_price_lines(err.skipped_details, texts, german):
-                    message += "\n\n" + details
             else:
                 message = texts[f"import_{err.key}"]
         except SmardError as err:
@@ -151,27 +154,6 @@ def _moment(value: str, german: bool) -> str:
     return f"{moment:%d.%m.%Y %H:%M}" if german else f"{moment:%Y-%m-%d %H:%M}"
 
 
-def _missing_price_lines(
-    details: Sequence[Mapping[str, Any]],
-    texts: Mapping[str, str],
-    german: bool,
-) -> str:
-    """Explain each skipped tariff's first quarter hour without a price."""
-    lines = [
-        _fill(
-            texts["recalculated_missing_price"],
-            tariff=detail["tariff"],
-            missing_tariff=missing["tariff"],
-            when=_moment(missing["from"], german),
-        )
-        for detail in details
-        for missing in detail.get("missing_prices", [])
-    ]
-    if not lines:
-        return ""
-    return texts["recalculated_missing_prices"] + "\n" + "\n".join(lines)
-
-
 def recalculated_message(
     hass: HomeAssistant,
     name: str,
@@ -209,10 +191,8 @@ def recalculated_message(
         parts.append(
             _fill(texts["recalculated_skipped"], tariffs=", ".join(result["skipped"]))
         )
-        if details := _missing_price_lines(
-            result.get("skipped_details", []), texts, german
-        ):
-            parts.append(details)
+        if details := first_missing_prices(result.get("skipped_details", []), german):
+            parts.append(_fill(texts["recalculated_first_missing"], details=details))
     if implausible := result.get("hours_implausible"):
         parts.append(
             _fill(

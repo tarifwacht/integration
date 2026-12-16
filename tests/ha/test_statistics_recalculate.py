@@ -335,9 +335,49 @@ async def test_recalculate_missing_prices_notification_names_skipped_tariffs(
         title, message = await press(hass, entry)
 
     assert title == "Tarifwacht: statistics not recalculated"
-    assert "No statistics were recalculated" in message
+    assert "Nothing recalculated" in message
     assert "Dynamic, Fixed price" in message
-    assert "Dynamic first has no price for consumption at 2026-10-25 16:00" in message
+    assert "Dynamic (2026-10-25 16:00)" in message
+
+
+@pytest.mark.freeze_time(START)
+async def test_recalculate_missing_prices_action_names_first_quarter_hour(
+    hass: HomeAssistant,
+) -> None:
+    entry = await setup(hass)
+    error = StatisticsImportError(
+        "prices_missing",
+        skipped=["Dynamic"],
+        skipped_details=[
+            {
+                "tariff": "Dynamic",
+                "missing_prices": [
+                    {"tariff": "Dynamic", "from": "2026-10-25T16:00:00+01:00"}
+                ],
+            }
+        ],
+    )
+    with (
+        patch(
+            "custom_components.tarifwacht.services.async_recalculate",
+            side_effect=error,
+        ),
+        pytest.raises(ServiceValidationError) as err,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "import_statistics",
+            {"config_entry": entry.entry_id, "start": "2026-10-25", "replace": True},
+            blocking=True,
+            return_response=True,
+        )
+    # Recalculating has its own text, without the hint on prices before
+    # the setup that only fits importing.
+    assert err.value.translation_key == "recalculate_prices_missing"
+    assert err.value.translation_placeholders == {
+        "tariffs": "Dynamic",
+        "details": "Dynamic (2026-10-25 16:00)",
+    }
 
 
 async def meter_statistics(hass: HomeAssistant, rows: list[tuple[int, float]]) -> None:

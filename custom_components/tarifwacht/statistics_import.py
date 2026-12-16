@@ -187,7 +187,6 @@ def _record_skipped(
     entity_id: str,
     required: Iterable[str] = (),
     costs: Iterable[HourlyCosts | None] = (),
-    tariff_titles: Mapping[str, str],
     reason: str | None = None,
 ) -> None:
     """Record a skipped sensor and the first missing price it depended on."""
@@ -232,6 +231,24 @@ def _serialise_skipped(
         }
         for _, detail in sorted(details.items())
     ]
+
+
+def first_missing_prices(details: Iterable[Mapping[str, Any]], german: bool) -> str:
+    """The first quarter hour with consumption but no price, per tariff whose
+    price is missing, earliest first ("Dynamic (24.10.2026 15:00)"); "" when
+    none is known. For the messages of the button and the actions."""
+    first: dict[str, datetime] = {}
+    for detail in details:
+        for missing in detail.get("missing_prices", []):
+            moment = datetime.fromisoformat(missing["from"])
+            name = missing["tariff"]
+            if name not in first or moment < first[name]:
+                first[name] = moment
+    pattern = "%d.%m.%Y %H:%M" if german else "%Y-%m-%d %H:%M"
+    return "; ".join(
+        f"{name} ({moment.strftime(pattern)})"
+        for name, moment in sorted(first.items(), key=lambda item: item[1])
+    )
 
 
 def _suffixes(
@@ -415,7 +432,6 @@ async def _async_import_history(
                 entity_id=entity_id,
                 required=required,
                 costs=(before, extra, own),
-                tariff_titles=tariff_titles,
             )
             continue
         rows, total = _rows(sorted(values.items()))
@@ -467,7 +483,6 @@ async def _async_import_history(
                 skipped_details,
                 title=tariff_title,
                 entity_id=entity_id,
-                tariff_titles=tariff_titles,
                 reason="saving_data_unavailable",
             )
             continue
@@ -855,7 +870,6 @@ async def _async_recalculate(
                     entity_id=entity_id,
                     required=required,
                     costs=(costs.pre, costs.post),
-                    tariff_titles=tariff_titles,
                 )
                 continue
             hourly = add_values(pre, post)
@@ -878,7 +892,6 @@ async def _async_recalculate(
                     skipped_details,
                     title=title,
                     entity_id=entity_id,
-                    tariff_titles=tariff_titles,
                     reason="saving_data_unavailable",
                 )
                 continue

@@ -217,3 +217,28 @@ def test_hours_without_rows_and_the_setup_hour() -> None:
         (utc(2026, 10, 25, 17), 0.3, 0.3),
     ]
     assert timedelta(hours=1) == HOUR
+
+
+class _PriceUntil:
+    """30 ct/kWh, no price from `gap` on (the price sensor failed)."""
+
+    def __init__(self, gap: datetime) -> None:
+        self.gap = gap
+
+    def get(self, slot: datetime) -> float | None:
+        return None if slot >= self.gap else 0.30
+
+
+def test_first_quarter_hour_without_a_price() -> None:
+    """PR #6: per tariff the first quarter hour with energy and no price, for
+    the message of the recalculation; one without energy does not count."""
+    quarters = [
+        (SETUP, 0.5),
+        (SETUP + QUARTER, 0.0),
+        (SETUP + 2 * QUARTER, 0.4),
+        (SETUP + 3 * QUARTER, 0.3),
+    ]
+    tariffs = {"f": TARIFF, "gap": Tariff(_PriceUntil(SETUP + QUARTER))}
+    costs = period_costs(quarters, tariffs, SETUP, utc(2026, 10, 25, 18), BERLIN)
+    assert costs.incomplete == {"gap"}
+    assert costs.missing_prices == {"gap": SETUP + 2 * QUARTER}

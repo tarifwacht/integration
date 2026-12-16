@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+### Geändert
+
+- **Fehlende Preise beim Nachtragen und Neuberechnen genauer benannt:** Lässt *Statistik nachtragen* oder *Statistik neu berechnen* einen Tarif wegen fehlender Preise aus, nennen Benachrichtigung und Fehlermeldung jetzt auch die erste Viertelstunde mit Verbrauch ohne Preis, etwa „Dynamisch (25.10.2026 16:00)“. Die Antwort der Aktion hat dazu `skipped_details` je übersprungenem Sensor. (danke an @kamaradclimber)
+
 ## 0.7.0 – 2026-12-16
 
 ### Neu
