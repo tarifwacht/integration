@@ -10,6 +10,7 @@ on:
     paths:
       - docs/demo/**
       - custom_components/tarifwacht/brand/icon.png
+      - assets/github/social-preview-1280x640.png
       - custom_components/tarifwacht/frontend/**
       - .github/workflows/pages.yml
   workflow_dispatch:
@@ -36,6 +37,7 @@ jobs:
           mkdir -p _site/brand
           cp -r docs/demo/. _site/
           cp custom_components/tarifwacht/brand/icon.png _site/brand/
+          cp assets/github/social-preview-1280x640.png _site/brand/social-preview.png
           # The integration's own card, shown unchanged on a made-up hass.
           cp -r custom_components/tarifwacht/frontend _site/
           # "./", not "": a path without it would be read as a package name by import()

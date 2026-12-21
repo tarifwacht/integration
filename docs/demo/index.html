@@ -3,11 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tarifwacht – Demo</title>
+    <title>Stromtarife vergleichen in Home Assistant: fest, dynamisch, Modul 3 – Tarifwacht</title>
     <meta
       name="description"
-      content="Tarifwacht zum Ausprobieren: Festpreis, dynamischer Tarif und Modul 3 im Vergleich, dazu die Ersparnis durch PV und Speicher – mit erfundenen Preisen, gerechnet vom Code der Integration."
+      content="Was hätte dein Strom mit einem anderen Tarif gekostet, und lohnt sich ein Speicher? Kostenlose Integration für Home Assistant: Festpreis, Zeitfenster, dynamisch, Modul 3, auch rückwirkend. Demo mit erfundenen Daten."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tarifwacht" />
+    <meta property="og:title" content="Stromtarife vergleichen in Home Assistant: fest, dynamisch, Modul 3 – Tarifwacht" />
+    <meta property="og:description" content="Was hätte dein Strom mit einem anderen Tarif gekostet, und lohnt sich ein Speicher? Kostenlose Integration für Home Assistant: Festpreis, Zeitfenster, dynamisch, Modul 3, auch rückwirkend. Demo mit erfundenen Daten." />
+    <meta property="og:url" content="https://tarifwacht.github.io/integration/" />
+    <meta property="og:image" content="https://tarifwacht.github.io/integration/brand/social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://tarifwacht.github.io/integration/" />
     <link rel="icon" href="../../custom_components/tarifwacht/brand/icon.png" />
     <style>
       /* Page chrome in the Tarifwacht colours (docs/BRAND.md), the dashboard
@@ -252,6 +262,7 @@
       const TEXT = {
         de: {
           demo: "Demo",
+          pageTitle: "Stromtarife vergleichen in Home Assistant: fest, dynamisch, Modul 3 – Tarifwacht",
           tagline: "Was hätte dein Strom mit einem anderen Tarif gekostet? So zeigt es Tarifwacht in Home Assistant.",
           household: "Haushalt",
           time: "Zeitpunkt",
@@ -354,6 +365,7 @@
         },
         en: {
           demo: "demo",
+          pageTitle: "Compare electricity tariffs in Home Assistant: fixed, dynamic – Tarifwacht",
           tagline: "What would your electricity have cost with a different tariff? This is how Tarifwacht shows it in Home Assistant.",
           household: "Household",
           time: "Moment",
@@ -1063,6 +1075,7 @@
       function applyText() {
         const tx = t();
         document.documentElement.lang = state.lang;
+        document.title = tx.pageTitle;
         for (const el of document.querySelectorAll("[data-t]")) el.textContent = tx[el.dataset.t];
         segment("household", HOUSEHOLDS, (v) => tx.households[v], render);
         segment("time", MOMENTS, (v) => tx.moments[v], render);
