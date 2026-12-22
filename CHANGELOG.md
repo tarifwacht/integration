@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 0.8.0 – 2026-12-23
+
 ### Neu
 
 - **Preis aus dem Energie-Dashboard übernommen:** Ist im Energie-Dashboard für den gewählten Zähler ein fester Preis eingetragen (als Zahl oder über einen Zahlen-Helfer), steht er bei der Einrichtung schon im Feld „Arbeitspreis“. Ein Preissensor von dort wird beim Tarif „Sensor mit Gesamtpreis“ vorgeschlagen, wenn EPEX Spot keinen liefert. Beides lässt sich ändern; bestehende Tarife bleiben, wie sie sind. (danke an @GitMensch)
