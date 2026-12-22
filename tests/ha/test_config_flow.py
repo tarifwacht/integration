@@ -1027,6 +1027,79 @@ async def test_meter_suggestion_never_blocks(hass: HomeAssistant) -> None:
     assert shown_values(result)["meter_entity"] is None
 
 
+def grid_price(**price) -> dict:
+    """Energy dashboard preferences with a price for the meter."""
+    return {
+        "energy_sources": [
+            {
+                "type": "grid",
+                "stat_energy_from": METER,
+                "stat_cost": None,
+                "entity_energy_price": None,
+                "number_energy_price": None,
+                **price,
+            }
+        ]
+    }
+
+
+async def fixed_price_shown(hass: HomeAssistant, prefs: dict) -> float | None:
+    """The energy price the fixed-price step suggests."""
+    with energy_prefs(hass, prefs):
+        result = await configure(hass, await start(hass), METER_STEP)
+    assert result["step_id"] == "tariffs"
+    return shown_values(result)["fixed_price"]
+
+
+async def test_fixed_price_suggested_from_energy_dashboard(
+    hass: HomeAssistant,
+) -> None:
+    prefs = grid_price(number_energy_price=0.2775)
+    assert await fixed_price_shown(hass, prefs) == 27.75
+    # From a helper too, but not from a sensor: that one may be dynamic.
+    hass.states.async_set("input_number.price", "0.31", {"unit_of_measurement": "€"})
+    prefs = grid_price(entity_energy_price="input_number.price")
+    assert await fixed_price_shown(hass, prefs) == 31.0
+    prefs = grid_price(entity_energy_price=PRICE)
+    assert await fixed_price_shown(hass, prefs) is None
+    # Without a price nothing, in another currency neither.
+    assert await fixed_price_shown(hass, grid_price()) is None
+    hass.config.currency = "CHF"
+    prefs = grid_price(number_energy_price=0.2775)
+    assert await fixed_price_shown(hass, prefs) is None
+
+
+async def test_fixed_price_keeps_the_input_after_an_error(hass: HomeAssistant) -> None:
+    with energy_prefs(hass, grid_price(number_energy_price=0.2775)):
+        result = await configure(hass, await start(hass), METER_STEP)
+        # The suggestion was deleted: it does not come back over the input.
+        result = await configure(hass, result, {"fixed_base": 12.0})
+    assert result["errors"] == {"fixed_price": "price_required"}
+    assert shown_values(result) == {"fixed_price": None, "fixed_base": 12.0}
+
+
+async def test_total_price_sensor_from_energy_dashboard(hass: HomeAssistant) -> None:
+    with energy_prefs(hass, grid_price(entity_energy_price=PRICE)):
+        result = await dynamic_step(hass, "dynamic_total")
+        assert shown_values(result)["price_entity"] == PRICE
+        # An exchange price it is not.
+        result = await dynamic_step(hass, "dynamic_market")
+        assert shown_values(result)["price_entity"] is None
+        # EPEX Spot's total price comes first.
+        total = epex_sensor(hass, "Total Price", "epex_spot_data_total_price")
+        result = await dynamic_step(hass, "dynamic_total")
+        assert shown_values(result)["price_entity"] == total
+
+
+async def test_unusable_dashboard_price_sensor_not_suggested(
+    hass: HomeAssistant,
+) -> None:
+    hass.states.async_set("sensor.odd", "31", {"unit_of_measurement": "ct/kWh"})
+    with energy_prefs(hass, grid_price(entity_energy_price="sensor.odd")):
+        result = await dynamic_step(hass, "dynamic_total")
+    assert shown_values(result)["price_entity"] is None
+
+
 async def test_epex_price_suggested_at_setup(hass: HomeAssistant) -> None:
     market = epex_sensor(hass, "MarketPrice", "epex_spot_data_market_price")
     total = epex_sensor(hass, "Total Price", "epex_spot_data_total_price")

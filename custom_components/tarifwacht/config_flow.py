@@ -15,7 +15,7 @@ flat.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from typing import Any
 
@@ -94,7 +94,12 @@ from .runtime import (
     tariff_subentries,
 )
 from .solar_flow import SolarSubentryFlow
-from .suggest import async_suggested_meter, suggested_price
+from .suggest import (
+    async_dashboard_price_sensor,
+    async_suggested_fixed_price,
+    async_suggested_meter,
+    suggested_price,
+)
 from .tariff_config import (
     MODUL3_STANDARD,
     MODUL3_VAT,
@@ -166,6 +171,24 @@ def validate_price_entity(hass: HomeAssistant, entity_id: str) -> str | None:
     if parsed is None or not parsed.prices:
         return "price_invalid"
     return None
+
+
+async def _async_price_suggestion(
+    hass: HomeAssistant,
+    kind: str,
+    meter: str,
+    tariffs: Iterable[Mapping[str, Any]] = (),
+) -> str | None:
+    """Price sensor to suggest for a new dynamic tariff; for a total price as a
+    last resort the one of the energy dashboard, if the form would take it."""
+    if price := suggested_price(hass, kind, tariffs):
+        return price
+    if kind != KIND_DYNAMIC_TOTAL:
+        return None
+    sensor = await async_dashboard_price_sensor(hass, meter)
+    if sensor is None or validate_price_entity(hass, sensor) is not None:
+        return None
+    return sensor
 
 
 class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -326,7 +349,8 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_tariffs(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Step 2: the fixed price (the current tariff), optional base price."""
+        """Step 2: the fixed price (the current tariff; one set in the energy
+        dashboard for this meter suggested), optional base price."""
         errors: dict[str, str] = {}
         if user_input is not None:
             if not user_input.get(CONF_FIXED_PRICE):
@@ -336,6 +360,17 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._data[CONF_FIXED_BASE] = user_input.get(CONF_FIXED_BASE)
                 return await self.async_step_dynamic()
 
+        suggested = user_input or self._data
+        if (
+            user_input is None
+            and CONF_FIXED_PRICE not in suggested
+            and (
+                price := await async_suggested_fixed_price(
+                    self.hass, self._data[CONF_METER]
+                )
+            )
+        ):
+            suggested = {**suggested, CONF_FIXED_PRICE: price}
         schema = vol.Schema(
             {
                 vol.Optional(CONF_FIXED_PRICE): PRICE_NUMBER,
@@ -344,9 +379,7 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="tariffs",
-            data_schema=self.add_suggested_values_to_schema(
-                schema, user_input or self._data
-            ),
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
         )
 
@@ -389,7 +422,9 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         suggested: dict[str, Any] = {SECTION_DETAILS: {CONF_VAT: DEFAULT_VAT}}
-        if price := suggested_price(self.hass, kind):
+        if price := await _async_price_suggestion(
+            self.hass, kind, self._data[CONF_METER]
+        ):
             suggested[CONF_PRICE_ENTITY] = price
         return self.async_show_form(
             step_id=kind,
@@ -1218,8 +1253,11 @@ class TariffSubentryFlow(ConfigSubentryFlow):
                 suggested |= windows_suggested(windows)
                 open_windows = open_window_count(windows)
             if kind not in KINDS_WITHOUT_SENSOR and (
-                price := suggested_price(
-                    self.hass, kind, (s.data for s in tariff_subentries(entry))
+                price := await _async_price_suggestion(
+                    self.hass,
+                    kind,
+                    entry.data[CONF_METER],
+                    (s.data for s in tariff_subentries(entry)),
                 )
             ):
                 suggested[CONF_PRICE_ENTITY] = price

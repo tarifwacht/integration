@@ -45,7 +45,7 @@
           "fixed_base": "Grundpreis pro Monat"
         },
         "data_description": {
-          "fixed_price": "Brutto (mit MwSt.), wie in deinem Vertrag oder Angebot.",
+          "fixed_price": "Brutto (mit MwSt.), wie in deinem Vertrag oder Angebot. Ist im Energie-Dashboard für diesen Zähler ein fester Preis eingetragen, steht er schon im Feld – bitte prüfen.",
           "fixed_base": "Optional, brutto. Wird tageweise anteilig gebucht."
         }
       },

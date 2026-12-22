@@ -9,7 +9,12 @@ from custom_components.tarifwacht.const import (
     KIND_DYNAMIC_TOTAL,
     KIND_FIXED,
 )
-from custom_components.tarifwacht.suggest import epex_price_sensor, grid_import_stats
+from custom_components.tarifwacht.suggest import (
+    epex_price_sensor,
+    grid_import_price,
+    grid_import_stats,
+    price_ct,
+)
 
 
 def entity(
@@ -109,3 +114,64 @@ def test_grid_import_without_preferences() -> None:
         grid_import_stats({"energy_sources": [{"type": "grid", "flow_from": None}]})
         == []
     )
+
+
+def test_grid_import_price_of_the_very_meter() -> None:
+    prefs = {
+        "energy_sources": [
+            {"type": "gas", "stat_energy_from": "sensor.a", "number_energy_price": 9},
+            {
+                "type": "grid",
+                "stat_energy_from": "sensor.a",
+                "stat_cost": None,
+                "entity_energy_price": None,
+                "number_energy_price": 0.2775,
+                "number_energy_price_export": 0.08,
+            },
+            {
+                "type": "grid",
+                "stat_energy_from": "sensor.b",
+                "entity_energy_price": "sensor.price",
+                "number_energy_price": None,
+            },
+            {"type": "grid", "stat_energy_from": "sensor.c"},
+            {
+                "type": "grid",
+                "stat_energy_from": "sensor.d",
+                "stat_cost": "sensor.cost",
+                "number_energy_price": 0.3,
+            },
+        ]
+    }
+    assert grid_import_price(prefs, "sensor.a") == (0.2775, None)
+    assert grid_import_price(prefs, "sensor.b") == (None, "sensor.price")
+    assert grid_import_price(prefs, "sensor.c") == (None, None)
+    # A cost statistic of its own: the dashboard ignores the price.
+    assert grid_import_price(prefs, "sensor.d") == (None, None)
+    assert grid_import_price(prefs, "sensor.other") == (None, None)
+    assert grid_import_price(None, "sensor.a") == (None, None)
+
+
+def test_grid_import_price_legacy_format() -> None:
+    flows = [
+        {"stat_energy_from": "sensor.high", "number_energy_price": 0.32},
+        {"stat_energy_from": "sensor.low", "number_energy_price": 0.26},
+    ]
+    prefs = {"energy_sources": [{"type": "grid", "flow_from": flows}]}
+    assert grid_import_price(prefs, "sensor.low") == (0.26, None)
+
+
+def test_price_in_cents() -> None:
+    # 0.2775 * 100 is 27.750000000000004.
+    assert price_ct(0.2775) == 27.75
+    assert price_ct("0.2775", "EUR/kWh") == 27.75
+    # As in the energy dashboard: without a slash per kWh.
+    assert price_ct("0.2775", "€") == 27.75
+    assert price_ct("277.5", "EUR/MWh") == 27.75
+    assert price_ct("0.0002775", "EUR/Wh") == 27.75
+
+
+def test_no_price_from_an_implausible_value() -> None:
+    # 29.9 was meant in cents: 2990 ct/kWh is no price to suggest.
+    for value in (None, "unavailable", "unknown", "nan", "inf", 0, -0.1, 29.9):
+        assert price_ct(value) is None

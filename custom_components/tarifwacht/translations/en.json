@@ -45,7 +45,7 @@
           "fixed_base": "Base price per month"
         },
         "data_description": {
-          "fixed_price": "Gross (with VAT), as in your contract or offer.",
+          "fixed_price": "Gross (with VAT), as in your contract or offer. If a fixed price is set in the energy dashboard for this meter, it is already filled in – please check.",
           "fixed_base": "Optional, gross. Booked pro rata per day."
         }
       },
