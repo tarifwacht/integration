@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 0.9.1 – 2026-12-23
+
 ### Behoben
 
 - **Statistik neu berechnen trotz einzelner fehlender Preise:** Bisher genügte ein Tag ohne Börsenpreise, und der Tarif ließ sich gar nicht mehr neu berechnen; der Reparaturhinweis blieb stehen. Jetzt lässt Tarifwacht solche Zeiten seit der Einrichtung aus, wie die Sensoren auch, und nennt sie in der Benachrichtigung. Kommt der Preis später dazu, drückst du einfach noch einmal.
