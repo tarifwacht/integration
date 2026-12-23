@@ -431,6 +431,8 @@ class MeterRuntime:
         self._last_notify: datetime | None = None
         self._notify_later: CALLBACK_TYPE | None = None
         self._started_at: datetime | None = None
+        # When prices filled in later last changed the totals.
+        self._filled_at: datetime | None = None
         # Background work (past prices, archives); cancelled on stop, so it
         # never writes after the next runtime has taken over the files.
         self._tasks: set[asyncio.Task[None]] = set()
@@ -615,9 +617,7 @@ class MeterRuntime:
         if self._stopped or (not added and smard is None):
             return
         now = dt_util.utcnow()
-        engine.recompute(now)
-        self._update_issues(now)
-        self._notify()
+        self._recompute_filled(now)
         if added:
             self._store.async_delay_save(engine.as_dict, SAVE_DELAY)
             await self._async_archive(now)
@@ -640,16 +640,27 @@ class MeterRuntime:
         self.engine.tariffs = self._build_tariffs(smard)
         return smard
 
-    async def async_fill_exchange_gaps(self) -> None:
-        """Before recalculating the statistics (an action of the user): fill
-        what exchange price tariffs with `smard_fill` owe since the last start,
-        e.g. after the price integration failed while Home Assistant ran."""
-        if self._stopped or await self._async_exchange_gaps() is None:
-            return
-        now = dt_util.utcnow()
+    def _recompute_filled(self, now: datetime) -> bool:
+        """Recompute after prices were filled in. True if quarter hours got
+        a price: the sensors' values jump by the cost of that past time."""
+        before = self.engine.unpriced_energy()
         self.engine.recompute(now)
+        after = self.engine.unpriced_energy()
+        filled = any(before.get(k, 0.0) - kwh > 1e-9 for k, kwh in after.items())
+        if filled:
+            self._filled_at = now
         self._update_issues(now)
         self._notify()
+        return filled
+
+    async def async_fill_exchange_gaps(self) -> bool:
+        """Before recalculating the statistics (an action of the user): fill
+        what exchange price tariffs with `smard_fill` owe since the last start,
+        e.g. after the price integration failed while Home Assistant ran.
+        True if that changed the totals."""
+        if self._stopped or await self._async_exchange_gaps() is None:
+            return False
+        return self._recompute_filled(dt_util.utcnow())
 
     async def _async_recorded_prices(self, entity: str, until: datetime) -> bool:
         """Fill a total-price sensor's prices before `until` from the recorder.
@@ -1074,15 +1085,21 @@ class MeterRuntime:
         lookback: Lookback | None,
         *,
         smard: bool = True,
+        leave_out: bool = False,
     ) -> SolarHourly | None:
         """Saving by PV and battery per hour and tariff in [start, end), for
-        the statistics import (solar.hourly_savings). Then: SMARD.de was used;
-        hours left out as implausible. `smard`: see _async_solar_inputs."""
+        the statistics import (solar.hourly_savings, also for `leave_out`).
+        Then: SMARD.de was used; hours left out as implausible. `smard`: see
+        _async_solar_inputs."""
         inputs = await self._async_solar_inputs(start, end, lookback, smard=smard)
         if inputs is None:
             return None
         savings = hourly_savings(
-            inputs.flows, inputs.tariffs, inputs.settings, inputs.market
+            inputs.flows,
+            inputs.tariffs,
+            inputs.settings,
+            inputs.market,
+            leave_out=leave_out,
         )
         return savings, inputs.used_smard, inputs.implausible
 
@@ -1091,10 +1108,11 @@ class MeterRuntime:
         self._background(self.async_refresh_solar(now), "PV and battery")
 
     @property
-    def started_at(self) -> datetime | None:
-        """When this runtime started (setup or reload, e.g. after a tariff
-        change)."""
-        return self._started_at
+    def jumped_at(self) -> datetime | None:
+        """When the sensors' values last jumped by the cost of past time: this
+        runtime started (a tariff change), or prices were filled in."""
+        moments = [m for m in (self._started_at, self._filled_at) if m is not None]
+        return max(moments, default=None)
 
     @property
     def current(self) -> TariffInfo | None:

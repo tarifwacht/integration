@@ -26,8 +26,12 @@ unknown: all of them, from the first row). Rows whose values stay are not
 written at all: small hardware (an SD card) gets no needless writes, and a
 second press writes nothing.
 
-A tariff without the price of a quarter hour in the period is skipped as a
-whole: no gaps in the permanent statistics.
+A tariff without the price of a quarter hour before the setup is skipped as
+a whole: no gaps in the imported history. Since the setup a recalculation
+leaves such quarter hours out as the sensors do (an outage of the price
+integration must not block it for good) and names them; a tariff whose
+prices only begin later (added later, or given another price sensor) is
+still skipped: the statistics may hold costs it cannot compute.
 """
 
 from __future__ import annotations
@@ -35,10 +39,10 @@ from __future__ import annotations
 import asyncio
 import math
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from itertools import chain
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.db_schema import StatisticsShortTerm
@@ -105,8 +109,21 @@ class StatisticsImportError(Exception):
 
 
 # A sensor's value per hour from the hourly costs (None: not computable).
-Series = Callable[[HourlyCosts], dict[datetime, float] | None]
-Target = tuple[Series, str | None, frozenset[str]]
+# True: as the sensor counts it since the setup, without the quarter hours
+# that lack a price; False: None if a price is missing.
+Series = Callable[[HourlyCosts, bool], dict[datetime, float] | None]
+
+
+class Target(NamedTuple):
+    """A sensor with a sum."""
+
+    value: Series
+    title: str | None  # of the tariff it belongs to
+    required: frozenset[str]  # tariffs whose prices it needs
+    # The tariff compared with the current one, for a difference.
+    compared: str | None = None
+
+
 SkippedDetails = dict[str, dict[str, Any]]
 
 
@@ -116,15 +133,17 @@ def _series(entry: TarifwachtConfigEntry) -> dict[str, Target]:
     current = runtime.current
 
     def tariff_value(key: str, name: str) -> Series:
-        def value(costs: HourlyCosts) -> dict[datetime, float] | None:
-            if key in costs.incomplete:
+        def value(costs: HourlyCosts, live: bool) -> dict[datetime, float] | None:
+            if not live and key in costs.incomplete:
                 return None
             return getattr(costs, name)[key]
 
         return value
 
     def difference(key: str, current_key: str) -> Series:
-        def value(costs: HourlyCosts) -> dict[datetime, float] | None:
+        def value(costs: HourlyCosts, live: bool) -> dict[datetime, float] | None:
+            if live:
+                return costs.difference[key]
             if costs.incomplete & {key, current_key}:
                 return None
             ours, theirs = costs.cost[key], costs.cost[current_key]
@@ -134,20 +153,21 @@ def _series(entry: TarifwachtConfigEntry) -> dict[str, Target]:
 
     prefix = entry.entry_id
     series: dict[str, Target] = {
-        f"{prefix}_energy": (lambda costs: costs.energy, None, frozenset())
+        f"{prefix}_energy": Target(lambda costs, live: costs.energy, None, frozenset())
     }
     for tariff in runtime.tariffs.values():
         for name in ("consumption_cost", "cost"):
-            series[f"{prefix}_{tariff.key}_{name}"] = (
+            series[f"{prefix}_{tariff.key}_{name}"] = Target(
                 tariff_value(tariff.key, name),
                 tariff.title,
                 frozenset({tariff.key}),
             )
         if current is not None and tariff.key != current.key:
-            series[f"{prefix}_{tariff.key}_difference"] = (
+            series[f"{prefix}_{tariff.key}_difference"] = Target(
                 difference(tariff.key, current.key),
                 tariff.title,
                 frozenset({tariff.key, current.key}),
+                tariff.key,
             )
     return series
 
@@ -420,10 +440,10 @@ async def _async_import_history(
                 extra = costs(first, started)
             by_first[first] = (costs(start, first), extra, own)
         before, extra, own = by_first[first]
-        value, tariff_title, required = targets[entity_id]
-        values = value(before)
-        extra_values = value(extra) if extra is not None else {}
-        own_values = value(own) if own is not None else {}
+        value, tariff_title, required, _ = targets[entity_id]
+        values = value(before, False)
+        extra_values = value(extra, False) if extra is not None else {}
+        own_values = value(own, False) if own is not None else {}
         if values is None or extra_values is None or own_values is None:
             _record_skipped(
                 result["skipped"],
@@ -562,15 +582,38 @@ class _Costs:
 
 
 def _values(
-    value: Series, costs: HourlyCosts | None, *, complete: bool = True
+    value: Series, costs: HourlyCosts | None, *, live: bool
 ) -> dict[datetime, float] | None:
-    """A sensor's values from the costs of a part ({} for none). Not
-    `complete`: missing prices do not matter (already checked hourly)."""
-    if costs is None:
-        return {}
-    if not complete:
-        costs = replace(costs, incomplete=set())
-    return value(costs)
+    """A sensor's values from the costs of a part ({} for none); `live`: see
+    `Series`."""
+    return {} if costs is None else value(costs, live)
+
+
+def _record_left_out(
+    left_out: dict[str, tuple[float, datetime]], costs: HourlyCosts, keys: Iterable[str]
+) -> None:
+    """Note the energy without a price and its first quarter hour per tariff,
+    from the longest period recalculated."""
+    for key in keys:
+        if (first := costs.missing_prices.get(key)) is None:
+            continue
+        energy, earliest = left_out.get(key, (0.0, first))
+        left_out[key] = (max(energy, costs.unpriced[key]), min(earliest, first))
+
+
+def left_out_text(result: Mapping[str, Any], german: bool) -> str:
+    """Energy left out for a missing price, per tariff ("Dynamic (2.4 kWh,
+    from 24.10.2026 15:00)"); "" when none."""
+    parts = []
+    for item in result.get("left_out", []):
+        moment = datetime.fromisoformat(item["from"])
+        energy = f"{item['energy_kwh']:.1f}"
+        if german:
+            when = f"{energy.replace('.', ',')} kWh, ab {moment:%d.%m.%Y %H:%M}"
+        else:
+            when = f"{energy} kWh, from {moment:%Y-%m-%d %H:%M}"
+        parts.append(f"{item['tariff']} ({when})")
+    return "; ".join(parts)
 
 
 def _read_statistics(
@@ -668,7 +711,7 @@ async def _async_recalculate(
     # Prices an exchange price sensor owes since the last start (e.g. the
     # price integration failed while Home Assistant ran): from SMARD.de if
     # the tariff has the tick for it; a failure leaves them out as before.
-    await runtime.async_fill_exchange_gaps()
+    filled = await runtime.async_fill_exchange_gaps()
     started = engine.started
     setup_hour = hour_start(started)
     targets, solar_targets = _targets(hass, entry)
@@ -678,7 +721,8 @@ async def _async_recalculate(
     suffixes = _suffixes(hass, entry, ids)
     # The button: only the sensors a change made stale, each from its moment
     # (outdated.stale_statistics). Unknown: all of them, from the first row.
-    stale = dict(engine.stale_statistics) if first_day is None else {}
+    # So too if prices were just filled in: that changes more than those.
+    stale = dict(engine.stale_statistics) if first_day is None and not filled else {}
     partial = bool(stale)
     nothing: set[str] = set()  # stale, but no statistics to recalculate
     if partial:
@@ -777,6 +821,10 @@ async def _async_recalculate(
     live_tariffs = dict(engine.tariffs)
     past_tariffs = dict(lookback.tariffs) if lookback else live_tariffs
     tz = engine.tz
+    current = runtime.current.key if runtime.current is not None else None
+    # Tariffs whose prices begin after the setup: skipped where that time is
+    # recalculated, and not in the way of the other tariffs' differences.
+    first_priced = engine.first_priced()
 
     def compute(start: datetime, end: datetime, short_from: datetime | None) -> _Costs:
         def costs(
@@ -786,7 +834,9 @@ async def _async_recalculate(
             b: datetime,
             width: timedelta = HOUR,
         ) -> HourlyCosts:
-            return period_costs(items, tariffs, a, b, tz, width)
+            return period_costs(
+                items, tariffs, a, b, tz, width, current=current, ignored=first_priced
+            )
 
         five = FIVE_MINUTES
         return _Costs(
@@ -827,7 +877,7 @@ async def _async_recalculate(
             parts.append(pre)
         if (
             post := await runtime.async_solar_hourly(
-                setup_hour, solar_end, None, smard=False
+                setup_hour, solar_end, None, smard=False, leave_out=True
             )
         ) is not None:
             parts.append(post)
@@ -848,20 +898,27 @@ async def _async_recalculate(
         "skipped": [],
         "skipped_details": [],
     }
+    left_out: dict[str, tuple[float, datetime]] = {}
     from_first = True
     # Stale sensors recalculated: suffix -> from when (None: the first row).
     done: dict[str, datetime | None] = {}
-    started_at = runtime.started_at
+    jumped_at = runtime.jumped_at
     for entity_id, plan in plans.items():
         if entity_id not in metadata:
             continue
         hourly: dict[datetime, float]
         five: dict[datetime, float] = {}
         if entity_id in targets:
-            value, title, required = targets[entity_id]
+            value, title, required, compared = targets[entity_id]
             costs = groups[(plan.start, plan.end, plan.short_from)]
-            pre = _values(value, costs.pre)
-            post = _values(value, costs.post)
+            pre = _values(value, costs.pre, live=False)
+            unknown = any(
+                key in costs.post.incomplete
+                and key in first_priced
+                and ((first := first_priced[key]) is None or first > plan.start)
+                for key in required
+            )
+            post = None if unknown else _values(value, costs.post, live=True)
             if pre is None or post is None:
                 _record_skipped(
                     result["skipped"],
@@ -873,13 +930,25 @@ async def _async_recalculate(
                 )
                 continue
             hourly = add_values(pre, post)
-            before = _values(value, costs.before, complete=False) or {}
+            before = _values(value, costs.before, live=True) or {}
             # sum - state from the setup on (see statistics_rows.py).
             offset = plan.base + sum(pre.values()) - sum(before.values())
+            if compared is not None:
+                # What the sensor does not count, but its statistics do.
+                offset += costs.post.uncompared[compared]
+                if costs.before is not None:
+                    offset += costs.before.uncompared[compared]
+            _record_left_out(
+                left_out,
+                costs.post,
+                required
+                if compared is None
+                else [key for key in live_tariffs if key not in first_priced],
+            )
             if plan.short_from is not None:
                 five = add_values(
-                    _values(value, costs.pre5, complete=False) or {},
-                    _values(value, costs.post5, complete=False) or {},
+                    _values(value, costs.pre5, live=False) or {},
+                    _values(value, costs.post5, live=True) or {},
                 )
         else:
             if savings is None:
@@ -933,14 +1002,15 @@ async def _async_recalculate(
         new_end = rows[-1][2] if rows else plan.base
         # The rows from `end` on continue from the new ones: shifted by the
         # change of the sum at `end`, so their own changes stay. If the
-        # entry was reloaded since (a tariff change: the jump of the sensor's
-        # value may be in them), by the offset instead, so that
-        # sum - state of the latest row equals the new offset.
+        # entry was reloaded since (a tariff change) or prices were filled in
+        # (just now, too), the jump of the sensor's value may be in them or
+        # still to come: by the offset instead, so that sum - state of the
+        # latest row equals the new offset.
         delta = 0.0
         latest = plan.latest
         if latest is not None:
-            reloaded = started_at is not None and started_at >= plan.end
-            if plan.old_end is not None and not reloaded:
+            jumped = jumped_at is not None and jumped_at >= plan.end
+            if plan.old_end is not None and not jumped:
                 delta = new_end - plan.old_end
             elif latest[1] is not None:
                 delta = offset - (latest[2] - latest[1])
@@ -988,6 +1058,15 @@ async def _async_recalculate(
     # Written before the next press reads them.
     await instance.async_block_till_done()
     result["skipped_details"] = _serialise_skipped(skipped_details, tariff_titles)
+    if left_out:
+        result["left_out"] = [
+            {
+                "tariff": tariff_titles.get(key, key),
+                "energy_kwh": round(energy, 3),
+                "from": dt_util.as_local(first).isoformat(),
+            }
+            for key, (energy, first) in sorted(left_out.items())
+        ]
     if lookback is not None:
         result["hours_without_energy"] = lookback.hours_without_energy
     if used_smard:

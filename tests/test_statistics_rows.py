@@ -242,3 +242,42 @@ def test_first_quarter_hour_without_a_price() -> None:
     costs = period_costs(quarters, tariffs, SETUP, utc(2026, 10, 25, 18), BERLIN)
     assert costs.incomplete == {"gap"}
     assert costs.missing_prices == {"gap": SETUP + 2 * QUARTER}
+
+
+class _Outage:
+    """`price`, except in the quarter hours listed."""
+
+    def __init__(self, price: float, *missing: datetime) -> None:
+        self.price, self.missing = price, missing
+
+    def get(self, slot: datetime) -> float | None:
+        return None if slot in self.missing else self.price
+
+
+def test_differences_leave_out_what_a_tariff_has_no_price_for() -> None:
+    """A quarter hour one tariff has no price for is left out of the
+    differences of all, on both sides, as in the sensors; the base price
+    counts in every hour."""
+    quarters = [(SETUP, 1.0), (SETUP + QUARTER, 2.0), (SETUP + 2 * QUARTER, 4.0)]
+    tariffs = {
+        "f": TARIFF,
+        "other": Tariff(FixedPrice(0.40)),
+        "gap": Tariff(_Outage(0.20, SETUP + QUARTER)),
+    }
+    end = utc(2026, 10, 25, 17)
+    for width in (HOUR, FIVE_MINUTES):
+        costs = period_costs(quarters, tariffs, SETUP, end, BERLIN, width, current="f")
+        base = -0.03
+        assert sum(costs.difference["gap"].values()) == pytest.approx(-0.5 + base)
+        assert sum(costs.difference["other"].values()) == pytest.approx(0.5 + base)
+        assert sum(costs.difference["f"].values()) == pytest.approx(0.0)
+        assert costs.unpriced == {"f": 0.0, "other": 0.0, "gap": 2.0}
+        assert costs.uncompared == {"f": 0.0, "other": 0.0, "gap": 0.0}
+
+    # A tariff that knows no past does not empty the others' differences;
+    # what the sensors leave out because of it is told apart.
+    costs = period_costs(
+        quarters, tariffs, SETUP, end, BERLIN, current="f", ignored={"gap"}
+    )
+    assert sum(costs.difference["other"].values()) == pytest.approx(0.7 + base)
+    assert costs.uncompared["other"] == pytest.approx(0.2)

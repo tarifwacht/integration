@@ -229,13 +229,20 @@ def hourly_savings(
     tariffs: Mapping[str, Tariff],
     settings: SolarSettings,
     market: PriceSource | None = None,
+    *,
+    leave_out: bool = False,
 ) -> dict[str, dict[datetime, tuple[float, float]] | None]:
     """Saving by PV and by the battery per hour (EUR), per tariff, for the
     statistics import. None for a tariff with an hour left out (no price of
-    the tariff, or of the market under § 51): no gaps in the statistics."""
+    the tariff, or of the market under § 51): no gaps in the statistics.
+
+    `leave_out` (recalculating the time since the setup): such hours are left
+    out as in the sensors. Still None if the prices begin later than the
+    hours do; only the first hour, begun in the middle, may lack them."""
     result: dict[str, dict[datetime, tuple[float, float]] | None] = {
         key: {} for key in tariffs
     }
+    first = min(hours, default=None)
     for start, flows in sorted(hours.items()):
         paid_share = _paid_share(settings, market, start)
         for key, tariff in tariffs.items():
@@ -244,7 +251,8 @@ def hourly_savings(
                 continue
             prices = _hour_prices(tariff, start)
             if prices is None or paid_share is None:
-                result[key] = None
+                if not leave_out or (not series and start != first):
+                    result[key] = None
                 continue
             totals = SolarTotals()
             book_hour(totals, flows, prices, paid_share, settings)

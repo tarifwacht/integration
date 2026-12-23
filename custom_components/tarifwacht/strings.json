@@ -1138,6 +1138,9 @@
     "recalculated_first_missing": {
       "message": "First quarter hour with consumption but no price: {details}."
     },
+    "recalculated_left_out": {
+      "message": "Times without a price are left out, as in the sensors: {details}. If a price arrives later, just press the button again."
+    },
     "recalculate_prices_missing": {
       "message": "Nothing recalculated: prices are missing for every tariff ({tariffs}; first quarter hour with consumption but no price: {details})."
     },

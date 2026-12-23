@@ -61,6 +61,7 @@ from .statistics_import import (
     StatisticsImportError,
     async_recalculate,
     first_missing_prices,
+    left_out_text,
 )
 from .tariff_config import MODUL3_STANDARD, MODUL3_VAT, price_entity, tariff_key
 from .time_of_use import KEY_DAYS, KEY_PRICE, KEY_QUARTERS, KEY_TIMES, windows_error
@@ -162,7 +163,8 @@ def recalculated_message(
     german: bool,
 ) -> str:
     """What was recalculated: the period, each sensor's change of its sum,
-    tariffs left out, hours left out as implausible."""
+    tariffs and quarter hours left out for missing prices, hours left out as
+    implausible."""
     sensors: Mapping[str, Mapping[str, Any]] = result["sensors"]
     parts = [
         _fill(
@@ -193,6 +195,8 @@ def recalculated_message(
         )
         if details := first_missing_prices(result.get("skipped_details", []), german):
             parts.append(_fill(texts["recalculated_first_missing"], details=details))
+    if left_out := left_out_text(result, german):
+        parts.append(_fill(texts["recalculated_left_out"], details=left_out))
     if implausible := result.get("hours_implausible"):
         parts.append(
             _fill(

@@ -516,3 +516,23 @@ def test_quarter_hour_without_energy_does_not_wait() -> None:
     assert engine.totals["dynamic"].pending == {}
     assert engine.comparison.pending == {}
     assert engine.late_prices(now + PRICE_WAIT, timedelta(hours=1)) == set()
+
+
+def test_first_priced_only_without_a_price_at_the_beginning() -> None:
+    """A tariff that begins without prices is told from one with an outage."""
+    engine = make_engine()
+    engine.tariffs["market"] = Tariff(engine.price_table(MARKET))
+    engine.started = DAY_START
+    slots = [DAY_START + i * QUARTER for i in range(5)]
+    # The first quarter hour has no consumption: it does not matter.
+    for slot in slots[1:]:
+        engine.consumption.add(slot, 0.5)
+    engine.price_table(TOTAL).merge({slots[1]: 0.2, slots[4]: 0.2})
+    assert engine.first_priced() == {"market": None}
+    engine.price_table(MARKET).merge({slots[3]: 0.1})
+    assert engine.first_priced() == {"market": slots[3]}
+
+    engine.recompute(slots[4] + QUARTER)
+    assert engine.unpriced_energy() == pytest.approx(
+        {"fixed": 0.0, "dynamic": 1.0, "market": 1.5}
+    )

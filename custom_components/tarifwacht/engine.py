@@ -247,6 +247,34 @@ class Engine:
                 return first
         return None
 
+    def first_priced(self) -> dict[str, datetime | None]:
+        """The tariffs that know no price at the beginning of the period (a
+        tariff added later, or given another price sensor): their first
+        quarter hour since `started` with consumption and a price, None
+        without any. Not in it: tariffs priced from the beginning, whatever
+        they miss later (an outage)."""
+        found: dict[str, datetime | None] = {}
+        waiting: set[str] | None = None
+        for slot, energy in self.consumption.items():
+            if not energy or (self.started is not None and slot < self.started):
+                continue
+            if waiting is None:
+                waiting = {k for k, t in self.tariffs.items() if t.price(slot) is None}
+                found = dict.fromkeys(waiting)
+            for key in [k for k in waiting if self.tariffs[k].price(slot) is not None]:
+                found[key] = slot
+                waiting.discard(key)
+            if not waiting:
+                break
+        return found
+
+    def unpriced_energy(self) -> dict[str, float]:
+        """Energy without a price per tariff (kWh), waiting for one or not."""
+        return {
+            key: totals.energy_without_price + sum(totals.pending.values())
+            for key, totals in self.totals.items()
+        }
+
     def price_gaps(
         self, source: str, before: datetime
     ) -> list[tuple[datetime, datetime]]:

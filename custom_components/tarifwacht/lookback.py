@@ -11,7 +11,7 @@ Pure Python, no Home Assistant imports.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 
@@ -154,6 +154,14 @@ class HourlyCosts:
     incomplete: set[str]
     # First quarter hour with energy and no price, per tariff.
     missing_prices: dict[str, datetime]
+    # Energy without a price, per tariff (kWh).
+    unpriced: dict[str, float] = field(default_factory=dict)
+    # Cost less the current tariff's, as the difference sensors count it:
+    # only quarter hours with a price in every tariff (Engine.comparison).
+    difference: dict[str, dict[datetime, float]] = field(default_factory=dict)
+    # Of `difference`, what the sensors leave out because of an `ignored`
+    # tariff (see period_costs).
+    uncompared: dict[str, float] = field(default_factory=dict)
 
 
 def period_costs(
@@ -163,6 +171,9 @@ def period_costs(
     end: datetime,
     tz: tzinfo,
     width: timedelta = HOUR,
+    *,
+    current: str | None = None,
+    ignored: Collection[str] = (),
 ) -> HourlyCosts:
     """Sum the quarter hours in [start, end) per period of `width`, every
     period of it listed (keys: UTC period starts).
@@ -171,6 +182,10 @@ def period_costs(
     statistics) get an equal share of their quarter hour's energy, priced
     with its price. Periods without energy still carry the base price; a
     tariff's bonus lowers the cost of the period containing its instant.
+
+    With `current`, also the differences to that tariff. `ignored`: tariffs
+    whose missing prices do not leave a quarter hour out of the differences
+    of the others (a tariff added later that knows no past would empty them).
     """
     periods: list[datetime] = []
     period = period_start(start, width)
@@ -181,6 +196,9 @@ def period_costs(
     consumption = {key: dict.fromkeys(periods, 0.0) for key in tariffs}
     incomplete: set[str] = set()
     missing_prices: dict[str, datetime] = {}
+    unpriced = dict.fromkeys(tariffs, 0.0)
+    compared = {key: dict.fromkeys(periods, 0.0) for key in tariffs if current}
+    uncompared = dict.fromkeys(compared, 0.0)
     parts = max(1, QUARTER // width)
     for slot, kwh in quarters:
         if not start <= slot < end:
@@ -191,8 +209,18 @@ def period_costs(
                 if kwh:
                     incomplete.add(key)
                     missing_prices[key] = min(slot, missing_prices.get(key, slot))
+                    unpriced[key] += kwh
                 continue
             prices[key] = price
+        # The current tariff's price if the quarter hour counts for the
+        # differences.
+        theirs = prices.get(current) if current is not None else None
+        if len(prices) < len(tariffs):
+            if any(key not in prices and key not in ignored for key in tariffs):
+                theirs = None
+            if theirs is not None:
+                for key, price in prices.items():
+                    uncompared[key] += kwh * (price - theirs)
         share = kwh / parts
         for part in range(parts):
             bucket = period_start(slot + part * width, width)
@@ -201,6 +229,8 @@ def period_costs(
             energy[bucket] += share
             for key, price in prices.items():
                 consumption[key][bucket] += share * price
+                if theirs is not None:
+                    compared[key][bucket] += share * (price - theirs)
     cost = {
         key: {
             period: consumption[key][period]
@@ -210,7 +240,29 @@ def period_costs(
         }
         for key, tariff in tariffs.items()
     }
-    return HourlyCosts(energy, consumption, cost, incomplete, missing_prices)
+    difference: dict[str, dict[datetime, float]] = {}
+    if current is not None and current in tariffs:
+        # Base prices and bonuses count in every period.
+        def base(key: str, period: datetime) -> float:
+            return cost[key][period] - consumption[key][period]
+
+        difference = {
+            key: {
+                period: value + base(key, period) - base(current, period)
+                for period, value in values.items()
+            }
+            for key, values in compared.items()
+        }
+    return HourlyCosts(
+        energy,
+        consumption,
+        cost,
+        incomplete,
+        missing_prices,
+        unpriced,
+        difference,
+        uncompared,
+    )
 
 
 def hourly_costs(

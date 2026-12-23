@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Statistik neu berechnen trotz einzelner fehlender Preise:** Bisher genügte ein Tag ohne Börsenpreise, und der Tarif ließ sich gar nicht mehr neu berechnen; der Reparaturhinweis blieb stehen. Jetzt lässt Tarifwacht solche Zeiten seit der Einrichtung aus, wie die Sensoren auch, und nennt sie in der Benachrichtigung. Kommt der Preis später dazu, drückst du einfach noch einmal.
+- **Nachgeholte Preise nicht mehr doppelt:** Holte *Statistik neu berechnen* fehlende Preise erst beim Drücken von SMARD.de, zählte die Statistik diese Kosten danach ein zweites Mal. Betroffen sind nur Tarife mit dem Haken für SMARD.de. Siehst du an so einem Tag einen Sprung, drücke nach dem Update noch einmal auf *Statistik neu berechnen* (vorher ein Backup anlegen).
+
 ### Geändert
 
 - **Texte zum Sensor mit Gesamtpreis:** Die Formulare und eine Fehlermeldung sagten noch, er rechne nur ab der Einrichtung. Seit 0.6.0 nimmt Tarifwacht für die Zeit davor seine Langzeitstatistik (Stundenmittel), so weit sie zurückreicht; das steht jetzt auch dort. An der Berechnung ändert sich nichts.

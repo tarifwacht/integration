@@ -1138,6 +1138,9 @@
     "recalculated_first_missing": {
       "message": "Erste Viertelstunde mit Verbrauch ohne Preis: {details}."
     },
+    "recalculated_left_out": {
+      "message": "Zeiten ohne Preis sind ausgelassen, wie in den Sensoren: {details}. Kommt ein Preis später dazu, drücke die Schaltfläche einfach noch einmal."
+    },
     "recalculate_prices_missing": {
       "message": "Nichts neu berechnet: Allen Tarifen fehlen Preise ({tariffs}; erste Viertelstunde mit Verbrauch ohne Preis: {details})."
     },

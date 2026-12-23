@@ -159,3 +159,25 @@ def test_hourly_savings_skip_a_tariff_with_a_gap() -> None:
     result = hourly_savings(hours, {"dyn": dynamic, "fix": FIXED}, AC)
     assert result["dyn"] is None
     assert result["fix"] is not None and len(result["fix"]) == 2
+
+
+def test_hourly_savings_leave_out_an_outage() -> None:
+    """Recalculating since the setup: hours without a price are left out as
+    in the sensors, but not the time before a tariff's first price."""
+    hours = {NOON + i * HOUR: HourFlows(pv=1.0, feed_in=0.5) for i in range(4)}
+    price = quarters(NOON, 0.2, 0.2, 0.2, 0.2)
+    later = {slot + 3 * HOUR: p for slot, p in price.items()}
+    begun = {slot + HOUR: p for slot, p in price.items()}
+    tariffs = {
+        "outage": Tariff(Prices({**price, **later})),
+        # The setup in the middle of the first hour.
+        "begun": Tariff(Prices({**begun, **later})),
+        "added": Tariff(Prices(later)),
+    }
+    result = hourly_savings(hours, tariffs, AC, leave_out=True)
+    outage = result["outage"]
+    assert outage is not None and sorted(outage) == [NOON, NOON + 3 * HOUR]
+    totals = solar_totals(hours, tariffs, AC, BERLIN).totals["outage"]
+    assert sum(pv for pv, _ in outage.values()) == pytest.approx(totals.saving_pv)
+    assert result["begun"] is not None and len(result["begun"]) == 2
+    assert result["added"] is None
