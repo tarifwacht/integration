@@ -297,6 +297,29 @@ async def test_state_only_price_holds_until_it_changes(
 
 
 @pytest.mark.freeze_time(START)
+async def test_unparseable_forecast_falls_back_to_the_state(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A forecast with times nobody parses must not hide the current price."""
+    attributes = {
+        "unit_of_measurement": "€/kWh",
+        "raw_today": [{"start": "17 h", "end": "18 h", "value": 0.99}],
+    }
+    hass.states.async_set(PRICE, "0.30", attributes)
+    hass.states.async_set(METER, "1000000", METER_ATTRIBUTES)
+    entry = mock_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.move_to(datetime(2026, 10, 25, 16, 14, 30, tzinfo=UTC))
+    hass.states.async_set(METER, "1001000", METER_ATTRIBUTES)
+    await hass.async_block_till_done()
+    assert value(hass, entry, "dynamic_consumption_cost") == pytest.approx(0.30)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["prices"][PRICE]["format"] == "state"
+
+
+@pytest.mark.freeze_time(START)
 async def test_remove_entry(hass: HomeAssistant) -> None:
     entry = await setup(hass)
     assert await hass.config_entries.async_remove(entry.entry_id)

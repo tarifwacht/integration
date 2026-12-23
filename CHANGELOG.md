@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Preissensoren mit Unix-Zeitstempeln in der Prognose:** Stehen in der Prognose eines Sensors, etwa aus einem eigenen Template oder Skript, Unix-Zeitstempel in Sekunden statt ISO-Zeiten, bekam der Tarif gar keine Preise. Jetzt liest Tarifwacht auch solche Zeiten. Lässt sich eine Prognose im Format von EPEX Spot oder Nord Pool gar nicht lesen, gilt der aktuelle Preis des Sensors, wie bei Sensoren ohne Prognose. (danke an @kamaradclimber)
+
 ## 0.9.1 – 2026-12-23
 
 ### Behoben

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -385,6 +386,47 @@ def test_unparseable_forecast_is_not_recognised() -> None:
         "raw_today": [{"start": "not-a-time", "end": "also-not", "value": 0.1}]
     }
     assert parse_price_attributes(attributes) is None
+
+
+@pytest.mark.parametrize("step", [QUARTER, timedelta(hours=1)])
+def test_datetime_objects_on_the_autumn_clock_change(step: timedelta) -> None:
+    """Objects with a time zone, as inside Home Assistant: 02:00-03:00 twice."""
+    berlin = ZoneInfo("Europe/Berlin")
+    start = utc(2026, 10, 24, 22)
+    starts = [start + i * step for i in range(timedelta(hours=25) // step)]
+    nordpool = parse_price_attributes(
+        {
+            "raw_today": [
+                {
+                    "start": s.astimezone(berlin),
+                    "end": (s + step).astimezone(berlin),
+                    "value": i,
+                }
+                for i, s in enumerate(starts)
+            ]
+        }
+    )
+    entsoe = parse_price_attributes(
+        {
+            "prices": [
+                {"time": s.astimezone(berlin), "price": i} for i, s in enumerate(starts)
+            ]
+        }
+    )
+    expected = {start + i * QUARTER: i * QUARTER // step for i in range(100)}
+    for parsed in (nordpool, entsoe):
+        assert parsed is not None
+        assert parsed.skipped == 0
+        assert parsed.resolution == step
+        assert parsed.prices == expected
+
+
+def test_unparseable_entsoe_does_not_fall_back_to_the_average() -> None:
+    """The state of the ENTSO-E sensor is the average price, not the current one."""
+    parsed = parse_price_attributes({"prices": [{"time": "not-a-time", "price": 0.1}]})
+    assert parsed is not None
+    assert parsed.prices == {}
+    assert parsed.skipped == 1
 
 
 def test_entsoe_hourly_prices_without_end() -> None:

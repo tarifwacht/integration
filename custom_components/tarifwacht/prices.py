@@ -46,9 +46,11 @@ def _entry_time(value: Any) -> datetime:
     (number or numeric string) where the recognised formats expect ISO
     strings. Epoch seconds are unambiguous, so take them as they are
     instead of skipping the whole forecast.
+
+    A datetime goes through its ISO string on purpose: that gives it a fixed
+    offset. With its time zone kept, Python compares and subtracts wall-clock
+    times, and the repeated hour of the autumn clock change would be skipped.
     """
-    if isinstance(value, datetime):
-        return value
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return datetime.fromtimestamp(value, UTC)
     try:
@@ -162,9 +164,11 @@ def parse_price_attributes(attributes: Mapping[str, Any]) -> ParsedPrices | None
 
     A format is only recognised by its exact keys: attribute names alone are
     ambiguous (several integrations use `data` with different contents).
-    A recognised format whose entries yield no price at all (e.g. timestamps
-    in a form nobody parses) is not returned either: it must not hide the
-    sensor's plain state, which the caller falls back to.
+    EPEX Spot or Nord Pool entries that yield no price at all (e.g. timestamps
+    in a form nobody parses) are not returned either: they must not hide the
+    sensor's plain state, the current price, which the caller falls back to.
+    ENTSO-E is returned even without a price: the state of its sensor is the
+    average price, which must never be booked as the current one.
     - EPEX Spot: `data` = [{start_time, end_time, price_per_kwh}] (fixture).
     - Nord Pool (HACS custom-components/nordpool): `raw_today`, `raw_tomorrow`
       = [{start, end, value}] (fixture derived from its code and API data).
@@ -195,8 +199,7 @@ def parse_price_attributes(attributes: Mapping[str, Any]) -> ParsedPrices | None
     if first is not None and {"time", "price"} <= set(first):
         parsed = parse_start_prices(_entries(attributes, *names))
         parsed.format = "entsoe"
-        if parsed.prices:
-            return parsed
+        return parsed
     return None
 
 

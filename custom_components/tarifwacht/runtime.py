@@ -144,12 +144,10 @@ def parse_price_state(state: State, now: datetime | None = None) -> ParsedPrices
 
     A plain state is the price of the quarter hour `now` falls in (by default
     the one of its last update); the quarter-hour tick carries it on.
-    Forecast attributes that yield no price (a format nobody parses) must
-    not hide that state, so they fall through to it as well.
+    `parse_price_attributes` decides whether a forecast without any price
+    falls back to it.
     """
-    if (
-        parsed := parse_price_attributes(state.attributes)
-    ) is not None and parsed.prices:
+    if (parsed := parse_price_attributes(state.attributes)) is not None:
         return parsed
     try:
         price = float(state.state)
