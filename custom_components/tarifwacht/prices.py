@@ -39,6 +39,24 @@ class ParsedPrices:
     format: str | None = None
 
 
+def _entry_time(value: Any) -> datetime:
+    """A forecast entry's timestamp: ISO string, datetime, or epoch seconds.
+
+    Sensors built from scripts or templates sometimes carry epoch seconds
+    (number or numeric string) where the recognised formats expect ISO
+    strings. Epoch seconds are unambiguous, so take them as they are
+    instead of skipping the whole forecast.
+    """
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return datetime.fromtimestamp(value, UTC)
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        return datetime.fromtimestamp(float(str(value)), UTC)
+
+
 def parse_interval_prices(
     entries: Iterable[Mapping[str, Any]],
     *,
@@ -56,10 +74,10 @@ def parse_interval_prices(
     lengths: Counter[timedelta] = Counter()
     for entry in entries:
         try:
-            start = datetime.fromisoformat(str(entry[start_key]))
-            end = datetime.fromisoformat(str(entry[end_key]))
+            start = _entry_time(entry[start_key])
+            end = _entry_time(entry[end_key])
             price = float(entry[price_key])
-        except KeyError, TypeError, ValueError:
+        except KeyError, OverflowError, OSError, TypeError, ValueError:
             result.skipped += 1
             continue
         length = end - start
@@ -98,9 +116,9 @@ def parse_start_prices(
     starts: dict[datetime, float] = {}
     for entry in entries:
         try:
-            start = datetime.fromisoformat(str(entry[time_key]))
+            start = _entry_time(entry[time_key])
             price = float(entry[price_key])
-        except KeyError, TypeError, ValueError:
+        except KeyError, OverflowError, OSError, TypeError, ValueError:
             result.skipped += 1
             continue
         if start.tzinfo is None or slot_start(start) != start:
@@ -144,6 +162,9 @@ def parse_price_attributes(attributes: Mapping[str, Any]) -> ParsedPrices | None
 
     A format is only recognised by its exact keys: attribute names alone are
     ambiguous (several integrations use `data` with different contents).
+    A recognised format whose entries yield no price at all (e.g. timestamps
+    in a form nobody parses) is not returned either: it must not hide the
+    sensor's plain state, which the caller falls back to.
     - EPEX Spot: `data` = [{start_time, end_time, price_per_kwh}] (fixture).
     - Nord Pool (HACS custom-components/nordpool): `raw_today`, `raw_tomorrow`
       = [{start, end, value}] (fixture derived from its code and API data).
@@ -154,7 +175,8 @@ def parse_price_attributes(attributes: Mapping[str, Any]) -> ParsedPrices | None
     if first is not None and {"start_time", "end_time", "price_per_kwh"} <= set(first):
         parsed = parse_interval_prices(attributes["data"])
         parsed.format = "epex_spot"
-        return parsed
+        if parsed.prices:
+            return parsed
     first = _first_entry(attributes, "raw_today") or _first_entry(
         attributes, "raw_tomorrow"
     )
@@ -166,13 +188,15 @@ def parse_price_attributes(attributes: Mapping[str, Any]) -> ParsedPrices | None
             price_key="value",
         )
         parsed.format = "nordpool"
-        return parsed
+        if parsed.prices:
+            return parsed
     names = ("prices", "prices_today", "prices_tomorrow")
     first = next((e for n in names if (e := _first_entry(attributes, n))), None)
     if first is not None and {"time", "price"} <= set(first):
         parsed = parse_start_prices(_entries(attributes, *names))
         parsed.format = "entsoe"
-        return parsed
+        if parsed.prices:
+            return parsed
     return None
 
 
