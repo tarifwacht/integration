@@ -34,6 +34,7 @@ Die Oberfläche gibt es auf Deutsch und Englisch; sie folgt der Sprache deines H
 - **Differenz zum aktuellen Tarif** (€) für jeden anderen Tarif. Positiv heißt: Dieser Tarif wäre teurer gewesen; negativ: günstiger.
 - **Durchschnittspreis** je Tarif (ct/kWh, mit Grundpreis) und **Günstigster Tarif** bisher.
 - **Beliebig viele Tarife:** Festpreis, dynamisch mit einem Gesamtpreis-Sensor oder dynamisch aus Börsenpreis plus Netzentgelt, Steuern/Abgaben, Anbieteraufschlag und Mehrwertsteuer.
+- **Mehrere Zähler**, z. B. Haus und Heizung: Die Tarife übernimmst du in einem Schritt vom ersten Zähler, siehe [Mehrere Zähler](#mehrere-zähler).
 - **Zeitfenster-Tarif:** feste Preise je Uhrzeit, bis zu vier Zeitfenster mit eigenem Preis, Wochentagen und Quartalen – mit Vorlagen für Octopus Heat, Octopus Go, EnBW SparZeit und HT/NT, siehe [Zeitfenster-Tarif](#zeitfenster-tarif).
 - **Modul 3** (§ 14a EnWG): zeitvariables Netzentgelt mit Niedrig- und Hochlastfenstern je Quartal.
 - **Ersparnis durch PV und Speicher** je Tarif (€): was PV-Anlage und Speicher gegenüber dem Bezug des ganzen Verbrauchs gespart haben, mit Einspeisevergütung und § 51 EEG – Hybrid-Wechselrichter und eigene Speicher-Wechselrichter, siehe [PV und Speicher](#pv-und-speicher). Mit den Anschaffungskosten auch, wann sich PV und Speicher bezahlt gemacht haben bzw. voraussichtlich bezahlt machen. Und per Aktion: was ein (größerer) Speicher gespart hätte, auch mit Laden aus dem Netz, siehe [Speicher simulieren](#speicher-simulieren-lohnt-sich-ein-speicher).
@@ -81,7 +82,7 @@ Oder von Hand:
 
 ## Einrichtung
 
-1. **Bezugszähler:** Name (z. B. „Haus“) und Zähler. Ist im Energie-Dashboard ein Netzbezug eingetragen, steht dieser Zähler schon im Feld. Ein weiterer Eintrag ist nur für einen weiteren Zähler gedacht: Weitere Tarife für denselben Zähler kommen unter *Tarif hinzufügen* an den bestehenden Eintrag, das Formular sagt das dann auch.
+1. **Bezugszähler:** Name (z. B. „Haus“) und Zähler. Ist im Energie-Dashboard ein Netzbezug eingetragen, steht dieser Zähler schon im Feld. Ein weiterer Eintrag ist nur für einen weiteren Zähler gedacht: Weitere Tarife für denselben Zähler kommen unter *Tarif hinzufügen* an den bestehenden Eintrag, das Formular sagt das dann auch. Beim weiteren Zähler kannst du die Tarife des ersten übernehmen, dann entfallen die nächsten beiden Schritte (siehe [Mehrere Zähler](#mehrere-zähler)).
 2. **Festpreistarif:** Arbeitspreis (ct/kWh, brutto), optional der Grundpreis pro Monat. Er wird „Mein aktueller Tarif“. Ist im Energie-Dashboard für diesen Zähler ein fester Preis eingetragen (als Zahl oder über einen Zahlen-Helfer), steht er schon im Feld.
 3. **Dynamischer Tarif:** erst die Art wählen – **Börsenpreis plus Aufschläge** (empfohlen, siehe [Dynamischen Tarif anlegen](#dynamischen-tarif-anlegen)) oder Sensor mit Gesamtpreis (auch eigener Tarif; rechnet vor der Einrichtung aus der Langzeitstatistik des Sensors, soweit vorhanden) –, dann die Preise. Den Preissensor schlägt Tarifwacht vor, wenn sie ihn findet: beim Börsenpreis den der Einspeisewacht oder den Marktpreis von EPEX Spot, beim Gesamtpreis den Gesamtpreis von EPEX Spot oder sonst den Preissensor aus dem Energie-Dashboard. Ein neuer Tarif unter *Tarif hinzufügen* bekommt zuerst den Sensor eines Tarifs derselben Art. Jeder Vorschlag lässt sich ändern.
 
@@ -192,9 +193,18 @@ Beim Tarif auf das Zahnrad (*Konfigurieren*):
 
 Jede Änderung gilt rückwirkend für den ganzen Zeitraum; die Sensoren zeigen sofort die neuen Summen. Die Langzeitstatistik vergangener Stunden (Statistik-Diagramme, Monate der [Karte](#karte)) behält aber die alten Werte – dafür gibt es [Statistik neu berechnen](#statistik-neu-berechnen). Ein Reparaturhinweis erinnert daran.
 
-Mehrere Zähler: je einen Eintrag anlegen. Name oder Zähler ändern: *Tarifwacht → ⋮ → Neu konfigurieren*.
+Name oder Zähler ändern: *Tarifwacht → ⋮ → Neu konfigurieren*.
 
 **Zähler oder Preissensor umbenannt** (Entity-ID geändert, auch über „Entity-IDs neu erstellen“ am Gerät): Tarifwacht zieht die neue ID seit 0.1.2 selbst nach und lädt den Eintrag kurz danach neu; *Neu konfigurieren* ist nicht nötig. Die gespeicherten Preise und der letzte Zählerstand gehen mit, der Vergleich reicht also weiter bis zur Einrichtung zurück.
+
+### Mehrere Zähler
+
+Je Zähler einen Eintrag anlegen, z. B. „Haus“ und „Heizung“. Gilt für beide derselbe Tarif, musst du nichts abtippen:
+
+- **Beim Einrichten des weiteren Zählers:** nach Name und Zähler **Tarife eines anderen Zählers übernehmen** wählen. Das übernimmt alle Tarife auf einmal.
+- **Später ein einzelner Tarif:** *Tarif hinzufügen → Von einem anderen Zähler übernehmen*. Er wird hier nie von selbst „Mein aktueller Tarif“; heißt schon einer so, kommt der Name des anderen Zählers dazu, z. B. „Dynamisch (Haus)“.
+
+Übernommen werden Preise, Preissensor, Preisänderungen, Modul 3 und der Haken für SMARD.de. **Laufen beide Zähler über denselben Vertrag, schalte „Auch Grundpreis, Bonus und Gutschrift übernehmen“ aus** – sonst zählen diese Beträge doppelt. Es ist eine Kopie: Eine spätere Preisänderung trägst du bei beiden Zählern ein.
 
 ### Modul 3 (§ 14a EnWG)
 

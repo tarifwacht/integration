@@ -3,7 +3,9 @@
 Setup asks for the meter, the fixed price, then how the dynamic tariff is
 priced: exchange price plus surcharges (recommended, the only kind that can
 look back before the setup) or a total-price sensor; both tariffs become
-subentries. "Add tariff" offers the same three kinds. Reconfiguring the entry changes
+subentries. With another meter set up, its tariffs can be taken over instead
+(tariff_copy.py). "Add tariff" offers the same kinds and a single tariff of
+another meter. Reconfiguring the entry changes
 name and meter; reconfiguring a tariff shows its form again. Every change
 reloads the entry (update listener), which recomputes the whole period.
 
@@ -110,6 +112,7 @@ from .tariff_config import (
     price_entity,
     state_at,
 )
+from .tariff_copy import copied_tariff, free_title
 from .tariff_summary import edit_hint, summary, template_hint
 from .tariffs import BasePeriod
 from .time_of_use import (
@@ -189,6 +192,39 @@ async def _async_price_suggestion(
     if sensor is None or validate_price_entity(hass, sensor) is not None:
         return None
     return sensor
+
+
+# Fields of the forms that take tariffs over from another meter.
+COPY_SOURCE = "source"
+COPY_CONTRACT = "contract_costs"
+
+
+def copy_sources(
+    hass: HomeAssistant, exclude: ConfigEntry | None = None
+) -> list[ConfigEntry]:
+    """The entries (meters) whose tariffs another one can take over."""
+    return [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        if (exclude is None or entry.entry_id != exclude.entry_id)
+        and tariff_subentries(entry)
+    ]
+
+
+def _copy_schema(options: Sequence[selector.SelectOptionDict]) -> vol.Schema:
+    """What to take over (only asked with a choice), and whether the amounts
+    per contract come along."""
+    fields: dict[Any, Any] = {}
+    if len(options) > 1:
+        fields[vol.Required(COPY_SOURCE, default=options[0]["value"])] = (
+            selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(options), mode=selector.SelectSelectorMode.LIST
+                )
+            )
+        )
+    fields[vol.Required(COPY_CONTRACT, default=True)] = selector.BooleanSelector()
+    return vol.Schema(fields)
 
 
 class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -299,6 +335,8 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
                         title=name,
                         data=data,
                     )
+                if copy_sources(self.hass):
+                    return await self.async_step_tariff_source()
                 return await self.async_step_tariffs()
 
         schema = vol.Schema(
@@ -345,6 +383,55 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
         ):
             return {CONF_METER: "meter_state_class"}
         return {}
+
+    async def async_step_tariff_source(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Another meter: take over the tariffs of one set up, or new ones."""
+        return self.async_show_menu(
+            step_id="tariff_source", menu_options=["copy_tariffs", "tariffs"]
+        )
+
+    async def async_step_copy_tariffs(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """All tariffs of another meter at once; the last step then."""
+        sources = {entry.entry_id: entry for entry in copy_sources(self.hass)}
+        if not sources:
+            # Removed while the form was open.
+            return await self.async_step_tariffs()
+        if user_input is not None:
+            chosen = user_input.get(COPY_SOURCE) or next(iter(sources))
+            if chosen in sources:
+                return await self._async_create(
+                    [
+                        (
+                            subentry.title,
+                            copied_tariff(
+                                subentry.data,
+                                contract_costs=user_input[COPY_CONTRACT],
+                                current=True,
+                            ),
+                        )
+                        for subentry in tariff_subentries(sources[chosen])
+                    ]
+                )
+        return self.async_show_form(
+            step_id="copy_tariffs",
+            data_schema=_copy_schema(
+                [
+                    selector.SelectOptionDict(value=key, label=entry.title)
+                    for key, entry in sources.items()
+                ]
+            ),
+            description_placeholders={
+                "tariffs": "\n".join(
+                    f"- **{entry.title}:** "
+                    + ", ".join(s.title for s in tariff_subentries(entry))
+                    for entry in sources.values()
+                )
+            },
+        )
 
     async def async_step_tariffs(
         self, user_input: dict[str, Any] | None = None
@@ -410,15 +497,20 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
             if error := validate_price_entity(self.hass, user_input[CONF_PRICE_ENTITY]):
                 errors[CONF_PRICE_ENTITY] = error
             else:
+                dynamic = _tariff_data(
+                    kind,
+                    {
+                        **flatten_details(user_input, {CONF_VAT: DEFAULT_VAT}),
+                        CONF_BASE_PERIOD: BasePeriod.MONTH.value,
+                        CONF_CURRENT: False,
+                    },
+                )
+                titles = default_titles(self.hass.config.language)
                 return await self._async_create(
-                    _tariff_data(
-                        kind,
-                        {
-                            **flatten_details(user_input, {CONF_VAT: DEFAULT_VAT}),
-                            CONF_BASE_PERIOD: BasePeriod.MONTH.value,
-                            CONF_CURRENT: False,
-                        },
-                    )
+                    [
+                        (titles[0], initial_fixed_tariff(self._data)),
+                        (titles[1], {CONF_KEY: TARIFF_DYNAMIC, **dynamic}),
+                    ]
                 )
 
         suggested: dict[str, Any] = {SECTION_DETAILS: {CONF_VAT: DEFAULT_VAT}}
@@ -436,15 +528,13 @@ class TarifwachtConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"issues_url": ISSUES_URL},
         )
 
-    async def _async_create(self, dynamic: dict[str, Any]) -> ConfigFlowResult:
+    async def _async_create(
+        self, tariffs: Sequence[tuple[str, dict[str, Any]]]
+    ) -> ConfigFlowResult:
+        """The entry with its (title, data) tariffs as subentries."""
         meter = self._data[CONF_METER]
         await self.async_set_unique_id(meter)
         self._abort_if_unique_id_configured()
-        fixed_title, dynamic_title = default_titles(self.hass.config.language)
-        tariffs = [
-            (fixed_title, initial_fixed_tariff(self._data)),
-            (dynamic_title, {CONF_KEY: TARIFF_DYNAMIC, **dynamic}),
-        ]
         return self.async_create_entry(
             title=self._data[CONF_NAME],
             data=entry_data(self._data),
@@ -840,10 +930,56 @@ class TariffSubentryFlow(ConfigSubentryFlow):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Choose the kind of tariff; a time-of-use tariff via its templates."""
+        """Choose the kind of tariff; a time-of-use tariff via its templates.
+        With another meter set up also one of its tariffs."""
         options = [k for k in KINDS if k != KIND_TIME_OF_USE]
-        return self.async_show_menu(
-            step_id="user", menu_options=[*options, "time_of_use_template"]
+        options.append("time_of_use_template")
+        if copy_sources(self.hass, self._get_entry()):
+            options.append("copy_tariff")
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_copy_tariff(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """One tariff of another meter, never as the current one here."""
+        entry = self._get_entry()
+        found = {
+            subentry.subentry_id: (source.title, subentry)
+            for source in copy_sources(self.hass, entry)
+            for subentry in tariff_subentries(source)
+        }
+        if not found:
+            # Removed while the form was open.
+            return await self.async_step_user()
+        if user_input is not None:
+            chosen = user_input.get(COPY_SOURCE) or next(iter(found))
+            if chosen in found:
+                source_title, subentry = found[chosen]
+                return self.async_create_entry(
+                    title=free_title(
+                        subentry.title,
+                        source_title,
+                        (s.title for s in tariff_subentries(entry)),
+                    ),
+                    data=copied_tariff(
+                        subentry.data,
+                        contract_costs=user_input[COPY_CONTRACT],
+                        current=False,
+                    ),
+                )
+        return self.async_show_form(
+            step_id="copy_tariff",
+            data_schema=_copy_schema(
+                [
+                    selector.SelectOptionDict(value=key, label=f"{title}: {s.title}")
+                    for key, (title, s) in found.items()
+                ]
+            ),
+            description_placeholders={
+                "tariffs": "\n".join(
+                    f"- **{title}:** {s.title}" for title, s in found.values()
+                )
+            },
         )
 
     async def async_step_time_of_use_template(

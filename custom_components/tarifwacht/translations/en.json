@@ -15,7 +15,7 @@
       },
       "user_more": {
         "title": "Grid purchase meter",
-        "description": "**Already set up:** {entries}. More tariffs for one of these meters go there under “Add tariff” – here only for another meter.\n\nTarifwacht books your grid purchase per quarter hour under each tariff – the dynamic one with the price of exactly that quarter hour. The comparison assumes the same consumption pattern for every tariff.",
+        "description": "**Already set up:** {entries}. More tariffs for one of these meters go there under “Add tariff” – here only for another meter. In the next step you can take over the tariffs of a meter already set up.\n\nTarifwacht books your grid purchase per quarter hour under each tariff – the dynamic one with the price of exactly that quarter hour. The comparison assumes the same consumption pattern for every tariff.",
         "data": {
           "name": "Name",
           "meter_entity": "Grid purchase meter"
@@ -23,6 +23,25 @@
         "data_description": {
           "name": "For example “House”. Used in entity names.",
           "meter_entity": "Energy drawn from the grid (Wh, kWh or MWh, cumulative). Best: the meter at the grid connection point."
+        }
+      },
+      "tariff_source": {
+        "title": "Tariffs",
+        "description": "Does this meter have the same tariff as one you have already set up? Then there is nothing to enter again.",
+        "menu_options": {
+          "copy_tariffs": "Take over the tariffs of another meter",
+          "tariffs": "Enter new tariffs"
+        }
+      },
+      "copy_tariffs": {
+        "title": "Take over tariffs",
+        "description": "{tariffs}\n\nAll tariffs are taken over with prices, price sensor, price changes, Modul 3 and the tick for SMARD.de. It is a copy: enter a later price change for both meters.",
+        "data": {
+          "source": "From which meter?",
+          "contract_costs": "Also take over base price, bonus and credit"
+        },
+        "data_description": {
+          "contract_costs": "Turn off if both meters run on the same contract – otherwise they are counted twice."
         }
       },
       "reconfigure": {
@@ -131,7 +150,19 @@
             "fixed": "Fixed price",
             "dynamic_total": "Dynamic: sensor with the total price (also your own tariff)",
             "dynamic_market": "Dynamic: exchange price plus surcharges",
-            "time_of_use_template": "Time-of-use tariff: fixed prices by time of day (e.g. Octopus Heat, HT/NT)"
+            "time_of_use_template": "Time-of-use tariff: fixed prices by time of day (e.g. Octopus Heat, HT/NT)",
+            "copy_tariff": "Take over from another meter"
+          }
+        },
+        "copy_tariff": {
+          "title": "Take over a tariff",
+          "description": "{tariffs}\n\nThe tariff is taken over with prices, price sensor, price changes, Modul 3 and the tick for SMARD.de. It is a copy: enter a later price change for both meters. If there is already a tariff with this name here, the name of the other meter is added.",
+          "data": {
+            "source": "Which tariff?",
+            "contract_costs": "Also take over base price, bonus and credit"
+          },
+          "data_description": {
+            "contract_costs": "Turn off if both meters run on the same contract – otherwise they are counted twice."
           }
         },
         "time_of_use_template": {

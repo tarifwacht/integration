@@ -1011,9 +1011,130 @@ async def test_second_entry_points_to_add_tariff(hass: HomeAssistant) -> None:
     assert result["step_id"] == "user_more"
     assert result["description_placeholders"] == {"entries": "Haus"}
     assert shown_values(result)["meter_entity"] is None
-    # A second meter still works.
+    # A second meter still works, with its own tariffs.
     result = await configure(hass, result, {"name": "Wohnung", "meter_entity": other})
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["copy_tariffs", "tariffs"]
+    result = await configure(hass, result, {"next_step_id": "tariffs"})
     assert result["step_id"] == "tariffs"
+
+
+SECOND = "sensor.second_meter"
+
+
+async def copy_step(hass: HomeAssistant) -> dict:
+    """A further meter up to the form that takes tariffs over."""
+    hass.states.async_set(SECOND, "1.0", METER_ATTRIBUTES)
+    result = await configure(
+        hass, await start(hass), {"name": "Heizung", "meter_entity": SECOND}
+    )
+    assert result["step_id"] == "tariff_source"
+    return await configure(hass, result, {"next_step_id": "copy_tariffs"})
+
+
+def without_key(data: dict) -> dict:
+    return {k: v for k, v in data.items() if k != "key"}
+
+
+async def test_setup_takes_over_the_tariffs(hass: HomeAssistant) -> None:
+    """A further meter with the tariffs of the first: nothing to type."""
+    added_entry(hass)
+    result = await copy_step(hass)
+    assert result["step_id"] == "copy_tariffs"
+    assert result["description_placeholders"] == {
+        "tariffs": "- **Haus:** Fixed price, Dynamic"
+    }
+    # One other meter: no choice.
+    assert [str(k) for k in result["data_schema"].schema] == ["contract_costs"]
+    result = await configure(hass, result, {"contract_costs": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert (entry.title, entry.unique_id) == ("Heizung", SECOND)
+    assert {s.title: dict(s.data) for s in entry.subentries.values()} == {
+        "Fixed price": without_key(fixed_tariff()),
+        "Dynamic": without_key(dynamic_tariff()),
+    }
+
+
+async def test_setup_takes_over_without_contract_costs(hass: HomeAssistant) -> None:
+    added_entry(hass)
+    result = await configure(hass, await copy_step(hass), {"contract_costs": False})
+    tariffs = {s.title: s.data for s in result["result"].subentries.values()}
+    assert tariffs["Fixed price"]["base_price"] == 0.0
+    assert tariffs["Fixed price"]["price"] == 30.0
+
+
+async def test_setup_takes_over_from_the_chosen_meter(hass: HomeAssistant) -> None:
+    added_entry(hass)
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="sensor.third_meter",
+        title="Garage",
+        data=entry_data(name="Garage", meter_entity="sensor.third_meter"),
+        version=2,
+        subentries_data=[
+            {
+                "data": fixed_tariff(price=25.0),
+                "subentry_type": "tariff",
+                "title": "Night",
+                "unique_id": None,
+            }
+        ],
+    )
+    other.add_to_hass(hass)
+    result = await copy_step(hass)
+    assert "source" in {str(k) for k in result["data_schema"].schema}
+    result = await configure(
+        hass, result, {"source": other.entry_id, "contract_costs": True}
+    )
+    assert [
+        (s.title, s.data["price"]) for s in result["result"].subentries.values()
+    ] == [("Night", 25.0)]
+
+
+async def test_add_tariff_of_another_meter(hass: HomeAssistant) -> None:
+    """One tariff copied: never the current one here, a name in use gets the
+    name of the other meter."""
+    first = added_entry(hass)
+    second = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=SECOND,
+        title="Heizung",
+        data=entry_data(name="Heizung", meter_entity=SECOND),
+        version=2,
+        subentries_data=[
+            {
+                "data": fixed_tariff(price=25.0),
+                "subentry_type": "tariff",
+                "title": "Fixed price",
+                "unique_id": None,
+            }
+        ],
+    )
+    second.add_to_hass(hass)
+    result = await start_tariff(hass, second, "copy_tariff")
+    assert result["step_id"] == "copy_tariff"
+    result = await configure_tariff(
+        hass, result, {"source": FIXED_SUBENTRY, "contract_costs": True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    tariffs = {s.title: dict(s.data) for s in second.subentries.values()}
+    assert tariffs["Fixed price"]["current"] is True
+    assert tariffs["Fixed price (Haus)"] == {
+        **without_key(fixed_tariff()),
+        "current": False,
+    }
+    # The original stays as it was.
+    assert dict(first.subentries[FIXED_SUBENTRY].data) == fixed_tariff()
+
+
+async def test_nothing_to_copy_with_one_meter(hass: HomeAssistant) -> None:
+    """Who has one meter sees nothing new."""
+    entry = added_entry(hass)
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "tariff"), context={"source": SOURCE_USER}
+    )
+    assert "copy_tariff" not in result["menu_options"]
 
 
 async def test_meter_suggestion_never_blocks(hass: HomeAssistant) -> None:

@@ -99,7 +99,8 @@ def test_tariff_kinds_translated() -> None:
     tariff = load(INTEGRATION / "strings.json")["config_subentries"]["tariff"]
     # A time-of-use tariff is chosen through its templates.
     menu = set(tariff["step"]["user"]["menu_options"])
-    assert menu == (set(KINDS) - {KIND_TIME_OF_USE}) | {"time_of_use_template"}
+    kinds = set(KINDS) - {KIND_TIME_OF_USE}
+    assert menu == kinds | {"time_of_use_template", "copy_tariff"}
     templates = set(tariff["step"]["time_of_use_template"]["menu_options"])
     assert templates == {f"tou_{key}" for key in TEMPLATES} | {"tou_custom"}
     for kind in KINDS:

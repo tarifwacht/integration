@@ -36,6 +36,7 @@ The user interface is available in German and English and follows the language o
 - **Difference to current tariff** (€) for every other tariff. Positive means this tariff would have been more expensive; negative, cheaper.
 - **Average price** per tariff (ct/kWh, including base price) and the **cheapest tariff** so far.
 - **Any number of tariffs:** fixed price, dynamic with a total-price sensor, or dynamic from exchange price plus grid fee, taxes/levies, supplier surcharge and VAT.
+- **Several meters**, e.g. home and heating: take over the tariffs from the first meter in one step, see [Several meters](#several-meters).
 - **Time-of-use tariff:** fixed prices by time of day, up to four time windows with their own price, weekdays and quarters – with templates for Octopus Heat, Octopus Go, EnBW SparZeit and HT/NT, see [Time-of-use tariff](#time-of-use-tariff).
 - **Modul 3** (§ 14a EnWG): time-variable grid fee with low-load and high-load windows per quarter.
 - **Saving by PV and battery** per tariff (€): what the PV system and battery saved against buying all consumption, with feed-in tariff and § 51 EEG – hybrid inverters and batteries with their own inverter, see [PV and battery](#pv-and-battery). With the purchase costs also when PV and battery have paid for themselves, or are expected to. And by action: what a (bigger) battery would have saved, also charging from the grid, see [Simulate a battery](#simulate-a-battery-would-a-battery-pay).
@@ -83,7 +84,7 @@ Or by hand:
 
 ## Setup
 
-1. **Grid import meter:** name (e.g. "Home") and meter. If a grid import is set up in the energy dashboard, that meter is already in the field. A further entry is only meant for a further meter: further tariffs for the same meter go to the existing entry under *Add tariff*, and the form then says so too.
+1. **Grid import meter:** name (e.g. "Home") and meter. If a grid import is set up in the energy dashboard, that meter is already in the field. A further entry is only meant for a further meter: further tariffs for the same meter go to the existing entry under *Add tariff*, and the form then says so too. For the further meter you can take over the tariffs of the first one, the next two steps are then skipped (see [Several meters](#several-meters)).
 2. **Fixed-price tariff:** energy price (ct/kWh, gross), optionally the base price per month. It becomes "My current tariff". If a fixed price is set in the energy dashboard for this meter (as a number or through a number helper), it is already in the field.
 3. **Dynamic tariff:** first choose the kind – **exchange price plus surcharges** (recommended, see [Adding a dynamic tariff](#adding-a-dynamic-tariff)) or a sensor with the total price (also your own tariff; calculates the time before the setup from the sensor's long-term statistics, as far as they reach) –, then the prices. Tarifwacht suggests the price sensor when it finds one: for the exchange price the one of Einspeisewacht or the market price of EPEX Spot, for the total price the total price of EPEX Spot or otherwise the price sensor from the energy dashboard. A new tariff under *Add tariff* first gets the sensor of a tariff of the same kind. Every suggestion can be changed.
 
@@ -194,9 +195,18 @@ Click the cog (*Configure*) on the tariff:
 
 Every change applies to the whole period; the sensors show the new totals at once. The long-term statistics of past hours (statistics graphs, months of the [card](#card)) keep the old values, though – that is what [Recalculate statistics](#recalculate-statistics) is for. A repair notice reminds you.
 
-Several meters: add one entry each. To change the name or meter: *Tarifwacht → ⋮ → Reconfigure*.
+To change the name or meter: *Tarifwacht → ⋮ → Reconfigure*.
 
 **Meter or price sensor renamed** (entity ID changed, also via *Recreate entity IDs* on the device): since 0.1.2 Tarifwacht follows the new ID itself and reloads the entry shortly after; no need to *Reconfigure*. The stored prices and the last meter reading move along, so the comparison still reaches back to the setup.
+
+### Several meters
+
+Add one entry per meter, e.g. "Home" and "Heating". If both have the same tariff, there is nothing to type again:
+
+- **When setting up the further meter:** after name and meter choose **Take over the tariffs of another meter**. This takes over all tariffs at once.
+- **A single tariff later:** *Add tariff → Take over from another meter*. It never becomes "My current tariff" here by itself; if one already has that name, the name of the other meter is added, e.g. "Dynamic (Home)".
+
+Prices, price sensor, price changes, Modul 3 and the tick for SMARD.de are taken over. **If both meters run on the same contract, turn off "Also take over base price, bonus and credit"** – otherwise these amounts are counted twice. It is a copy: enter a later price change for both meters.
 
 ### Modul 3 (§ 14a EnWG)
 
