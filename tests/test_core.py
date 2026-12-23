@@ -338,6 +338,55 @@ def test_nordpool_raw_today(as_objects: bool) -> None:
     assert parsed.prices[utc(2025, 9, 30, 22)] == 0.557
 
 
+@pytest.mark.parametrize("as_string", [False, True])
+def test_nordpool_raw_today_epoch_times(as_string: bool) -> None:
+    """Epoch seconds, as template/script sensors carry them, parse the same."""
+    attributes = load_fixture("nordpool_raw_2025-10-01.json")["attributes"]
+    attributes["raw_today"] = [
+        {
+            **e,
+            "start": (
+                str(datetime.fromisoformat(e["start"]).timestamp())
+                if as_string
+                else datetime.fromisoformat(e["start"]).timestamp()
+            ),
+            "end": (
+                str(datetime.fromisoformat(e["end"]).timestamp())
+                if as_string
+                else datetime.fromisoformat(e["end"]).timestamp()
+            ),
+        }
+        for e in attributes["raw_today"]
+    ]
+    parsed = parse_price_attributes(attributes)
+    assert parsed is not None
+    assert parsed.format == "nordpool"
+    assert parsed.skipped == 0
+    assert len(parsed.prices) == 96
+    assert parsed.prices[utc(2025, 9, 30, 22)] == 0.557
+
+
+def test_entsoe_epoch_times() -> None:
+    attributes = load_fixture("entsoe_prices_2024-10-06.json")["attributes"]
+    for name in ("prices", "prices_today", "prices_tomorrow"):
+        attributes[name] = [
+            {**e, "time": datetime.fromisoformat(e["time"]).timestamp()}
+            for e in attributes[name]
+        ]
+    parsed = parse_price_attributes(attributes)
+    assert parsed is not None
+    assert parsed.format == "entsoe"
+    assert len(parsed.prices) == 192
+
+
+def test_unparseable_forecast_is_not_recognised() -> None:
+    """A forecast-shaped attribute nobody can parse must not hide the state price."""
+    attributes = {
+        "raw_today": [{"start": "not-a-time", "end": "also-not", "value": 0.1}]
+    }
+    assert parse_price_attributes(attributes) is None
+
+
 def test_entsoe_hourly_prices_without_end() -> None:
     attributes = load_fixture("entsoe_prices_2024-10-06.json")["attributes"]
     parsed = parse_price_attributes(attributes)
