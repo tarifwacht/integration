@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+## 0.9.0 – 2026-12-23
+
 ### Neu
 
 - **Tarife von einem anderen Zähler übernehmen:** Richtest du einen weiteren Zähler ein, etwa für die Heizung, übernimmst du die Tarife des ersten in einem Schritt, samt Preisänderungen und Modul 3. Einzelne Tarife gibt es unter „Tarif hinzufügen → Von einem anderen Zähler übernehmen“. Laufen beide Zähler über denselben Vertrag, lässt du Grundpreis, Bonus und Gutschrift weg, damit sie nicht doppelt zählen. Es ist eine Kopie: Spätere Preisänderungen trägst du bei beiden ein. (danke an @GitMensch)
