@@ -1,8 +1,9 @@
 """Config flow: meter and two tariffs; more tariffs as subentries.
 
 Setup asks for the meter, the fixed price, then how the dynamic tariff is
-priced: exchange price plus surcharges (recommended, the only kind that can
-look back before the setup) or a total-price sensor; both tariffs become
+priced: exchange price plus surcharges (recommended: SMARD.de knows the prices
+from before the setup) or a total-price sensor (before the setup only its
+long-term statistics); both tariffs become
 subentries. With another meter set up, its tariffs can be taken over instead
 (tariff_copy.py). "Add tariff" offers the same kinds and a single tariff of
 another meter. Reconfiguring the entry changes

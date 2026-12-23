@@ -70,10 +70,10 @@
       },
       "dynamic": {
         "title": "Dynamic tariff",
-        "description": "How does Home Assistant know your dynamic tariff's price? Recommended: exchange price plus surcharges – only then can Tarifwacht also calculate the time before the setup (looking back, importing statistics).",
+        "description": "How does Home Assistant know your dynamic tariff's price? Recommended: exchange price plus surcharges – with it Tarifwacht also calculates the time before the setup, using the exchange prices of that time (looking back, importing statistics).",
         "menu_options": {
           "dynamic_market": "Exchange price plus surcharges (recommended)",
-          "dynamic_total": "Sensor with the total price (also your own tariff) – from the setup on only"
+          "dynamic_total": "Sensor with the total price (also your own tariff)"
         }
       },
       "dynamic_market": {
@@ -108,7 +108,7 @@
       },
       "dynamic_total": {
         "title": "Dynamic tariff: total price sensor",
-        "description": "A sensor that already contains the whole price per kWh – the total price of a dynamic tariff (exchange price plus grid fee, levies, taxes, supplier surcharge and VAT) or your own tariff as a template sensor in €/kWh. A sensor only knows its own past: calculates only from the setup on (no lookback, no import of statistics) – for a dynamic tariff better choose “exchange price plus surcharges”. Your price source is not recognised or calculates wrongly? Feel free to let us know ([issue]({issues_url}) with the diagnostics file), then Tarifwacht will support it in future.",
+        "description": "A sensor that already contains the whole price per kWh – the total price of a dynamic tariff (exchange price plus grid fee, levies, taxes, supplier surcharge and VAT) or your own tariff as a template sensor in €/kWh. For the time before the setup Tarifwacht uses its long-term statistics (hourly means), as far back as they reach – for a dynamic tariff better choose “exchange price plus surcharges”. Your price source is not recognised or calculates wrongly? Feel free to let us know ([issue]({issues_url}) with the diagnostics file), then Tarifwacht will support it in future.",
         "data": {
           "price_entity": "Total price sensor",
           "base_price": "Base price per month"
@@ -219,7 +219,7 @@
         },
         "dynamic_total": {
           "title": "Dynamic tariff: total price sensor",
-          "description": "A sensor that already contains the whole price per kWh – the total price of a dynamic tariff (exchange price plus grid fee, levies, taxes, supplier surcharge and VAT) or your own tariff as a template sensor in €/kWh. A sensor only knows its own past: calculates only from the setup on (no lookback, no import of statistics) – for a dynamic tariff better choose “exchange price plus surcharges”. Your price source is not recognised or calculates wrongly? Feel free to let us know ([issue]({issues_url}) with the diagnostics file), then Tarifwacht will support it in future.{edit_hint}",
+          "description": "A sensor that already contains the whole price per kWh – the total price of a dynamic tariff (exchange price plus grid fee, levies, taxes, supplier surcharge and VAT) or your own tariff as a template sensor in €/kWh. For the time before the setup Tarifwacht uses its long-term statistics (hourly means), as far back as they reach – for a dynamic tariff better choose “exchange price plus surcharges”. Your price source is not recognised or calculates wrongly? Feel free to let us know ([issue]({issues_url}) with the diagnostics file), then Tarifwacht will support it in future.{edit_hint}",
           "data": {
             "name": "Name",
             "price_entity": "Total price sensor",
@@ -1115,7 +1115,7 @@
       "message": "Nothing to import: the statistics already reach back to this day."
     },
     "import_prices_missing": {
-      "message": "Nothing imported: every tariff lacks prices in this period ({tariffs}; first quarter hour with consumption but no price: {details}). A tariff with a total price sensor has no prices from before the setup – add it as “exchange price plus surcharges” as well."
+      "message": "Nothing imported: every tariff lacks prices in this period ({tariffs}; first quarter hour with consumption but no price: {details}). For the time before the setup a tariff with a total price sensor only has prices as far back as the sensor's long-term statistics reach – if they do not reach far enough, add it as “exchange price plus surcharges” as well."
     },
     "import_busy": {
       "message": "The statistics of this entry are being imported or recalculated right now – please wait until that is done."

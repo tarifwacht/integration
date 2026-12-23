@@ -70,10 +70,10 @@
       },
       "dynamic": {
         "title": "Dynamischer Tarif",
-        "description": "Woher kennt Home Assistant den Preis deines dynamischen Tarifs? Empfohlen: Börsenpreis plus Aufschläge – nur damit rechnet Tarifwacht auch die Zeit vor der Einrichtung (Rückblick, Statistik nachtragen).",
+        "description": "Woher kennt Home Assistant den Preis deines dynamischen Tarifs? Empfohlen: Börsenpreis plus Aufschläge – damit rechnet Tarifwacht auch die Zeit vor der Einrichtung mit den Börsenpreisen von damals (Rückblick, Statistik nachtragen).",
         "menu_options": {
           "dynamic_market": "Börsenpreis plus Aufschläge (empfohlen)",
-          "dynamic_total": "Sensor mit Gesamtpreis (auch eigener Tarif) – nur ab der Einrichtung"
+          "dynamic_total": "Sensor mit Gesamtpreis (auch eigener Tarif)"
         }
       },
       "dynamic_market": {
@@ -108,7 +108,7 @@
       },
       "dynamic_total": {
         "title": "Dynamischer Tarif: Sensor mit Gesamtpreis",
-        "description": "Ein Sensor, der bereits den ganzen Preis je kWh enthält – der Gesamtpreis eines dynamischen Tarifs (Börsenpreis plus Netzentgelt, Abgaben, Steuern, Anbieteraufschlag und Mehrwertsteuer) oder dein eigener Tarif als Template-Sensor in €/kWh. Ein Sensor kennt nur seine eigene Vergangenheit: Rechnet nur ab der Einrichtung (kein Rückblick, kein Nachtragen der Statistik) – für einen dynamischen Tarif deshalb besser „Börsenpreis plus Aufschläge“ wählen. Deine Preisquelle wird nicht erkannt oder rechnet falsch? Gib gern Bescheid ([Issue]({issues_url}) mit der Diagnose-Datei), dann unterstützt Tarifwacht sie künftig.",
+        "description": "Ein Sensor, der bereits den ganzen Preis je kWh enthält – der Gesamtpreis eines dynamischen Tarifs (Börsenpreis plus Netzentgelt, Abgaben, Steuern, Anbieteraufschlag und Mehrwertsteuer) oder dein eigener Tarif als Template-Sensor in €/kWh. Für die Zeit vor der Einrichtung nimmt Tarifwacht seine Langzeitstatistik (Stundenmittel), so weit sie zurückreicht – für einen dynamischen Tarif deshalb besser „Börsenpreis plus Aufschläge“ wählen. Deine Preisquelle wird nicht erkannt oder rechnet falsch? Gib gern Bescheid ([Issue]({issues_url}) mit der Diagnose-Datei), dann unterstützt Tarifwacht sie künftig.",
         "data": {
           "price_entity": "Sensor mit Gesamtpreis",
           "base_price": "Grundpreis pro Monat"
@@ -219,7 +219,7 @@
         },
         "dynamic_total": {
           "title": "Dynamischer Tarif: Sensor mit Gesamtpreis",
-          "description": "Ein Sensor, der bereits den ganzen Preis je kWh enthält – der Gesamtpreis eines dynamischen Tarifs (Börsenpreis plus Netzentgelt, Abgaben, Steuern, Anbieteraufschlag und Mehrwertsteuer) oder dein eigener Tarif als Template-Sensor in €/kWh. Ein Sensor kennt nur seine eigene Vergangenheit: Rechnet nur ab der Einrichtung (kein Rückblick, kein Nachtragen der Statistik) – für einen dynamischen Tarif deshalb besser „Börsenpreis plus Aufschläge“ wählen. Deine Preisquelle wird nicht erkannt oder rechnet falsch? Gib gern Bescheid ([Issue]({issues_url}) mit der Diagnose-Datei), dann unterstützt Tarifwacht sie künftig.{edit_hint}",
+          "description": "Ein Sensor, der bereits den ganzen Preis je kWh enthält – der Gesamtpreis eines dynamischen Tarifs (Börsenpreis plus Netzentgelt, Abgaben, Steuern, Anbieteraufschlag und Mehrwertsteuer) oder dein eigener Tarif als Template-Sensor in €/kWh. Für die Zeit vor der Einrichtung nimmt Tarifwacht seine Langzeitstatistik (Stundenmittel), so weit sie zurückreicht – für einen dynamischen Tarif deshalb besser „Börsenpreis plus Aufschläge“ wählen. Deine Preisquelle wird nicht erkannt oder rechnet falsch? Gib gern Bescheid ([Issue]({issues_url}) mit der Diagnose-Datei), dann unterstützt Tarifwacht sie künftig.{edit_hint}",
           "data": {
             "name": "Name",
             "price_entity": "Sensor mit Gesamtpreis",
@@ -1115,7 +1115,7 @@
       "message": "Nichts nachzutragen: Die Statistik reicht bereits bis zu diesem Tag zurück."
     },
     "import_prices_missing": {
-      "message": "Nichts nachgetragen: Allen Tarifen fehlen in diesem Zeitraum Preise ({tariffs}; erste Viertelstunde mit Verbrauch ohne Preis: {details}). Ein Tarif mit Gesamtpreis-Sensor hat keine Preise von vor der Einrichtung – lege ihn zusätzlich als „Börsenpreis plus Aufschläge“ an."
+      "message": "Nichts nachgetragen: Allen Tarifen fehlen in diesem Zeitraum Preise ({tariffs}; erste Viertelstunde mit Verbrauch ohne Preis: {details}). Ein Tarif mit Gesamtpreis-Sensor hat für die Zeit vor der Einrichtung nur Preise, so weit die Langzeitstatistik des Sensors zurückreicht – reicht sie nicht, lege ihn zusätzlich als „Börsenpreis plus Aufschläge“ an."
     },
     "import_busy": {
       "message": "Die Statistik dieses Eintrags wird gerade nachgetragen oder neu berechnet – bitte warten, bis das fertig ist."

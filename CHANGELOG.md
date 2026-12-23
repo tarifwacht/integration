@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+### Geändert
+
+- **Texte zum Sensor mit Gesamtpreis:** Die Formulare und eine Fehlermeldung sagten noch, er rechne nur ab der Einrichtung. Seit 0.6.0 nimmt Tarifwacht für die Zeit davor seine Langzeitstatistik (Stundenmittel), so weit sie zurückreicht; das steht jetzt auch dort. An der Berechnung ändert sich nichts.
+
 ## 0.9.0 – 2026-12-23
 
 ### Neu
