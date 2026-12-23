@@ -1,7 +1,7 @@
 """Day-ahead prices per quarter hour, parsed from price sensor forecasts.
 
 Derived from einspeisewacht/custom_components/einspeisewacht/prices.py (as of
-9d42dcc), adapted: extended by the Nord Pool and ENTSO-E formats, prices from
+251ff25), adapted: extended by the Nord Pool and ENTSO-E formats, prices from
 recorder states and a PriceTable on SlotSeries. A bug there may be here too;
 tools/check_shared.py in the parent folder reports changes to the original.
 """
